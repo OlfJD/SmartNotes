@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -20,7 +21,10 @@ namespace SmartNotes.UI.Windows;
 /// (Anim.AtFps): a note is a layered window that WPF repaints whole for each frame.
 ///   Astral: now and then a shooting star crosses the sky.
 ///   Elden Ring: the Great Rune slowly breathes.
-///   Deep Sea: the creature's light breathes.
+///   Deep Sea: the bubbles rise, the creature floats (a jellyfish pulses upward and sinks, an anglerfish hovers and
+///     drifts, a nautilus bobs and rocks) and its light breathes. With living themes on, the painted body leaves the
+///     bubbles and the creature out and they are layers of their own, moved by one 15 fps clock; when the note is left
+///     alone everything stays where it is (and goes on from there next time), so nothing keeps running.
 ///   Cyberpunk: a short glitch now and then, and whenever an edit is saved.
 ///   Medieval: a wax seal is pressed onto the scroll when the note is locked (and stays while it is locked).
 /// </summary>
@@ -41,7 +45,6 @@ public partial class StickyNoteWindow
         if (LivingLayer == null) return;
         bool active = LivingActive;
         string skin = _currentSkin.Key;
-
         // now-and-then events: a shooting star (Astral), a glitch (Cyberpunk)
         if (active && skin is NoteSkin.AstralKey or NoteSkin.CyberpunkKey)
         {
@@ -67,6 +70,9 @@ public partial class StickyNoteWindow
         {
             _shootingStarTimer?.Stop();
         }
+
+        // Deep Sea: bubbles and the creature as moving layers (before the glow, which goes into the creature's layer)
+        UpdateSeaLife(active);
 
         // breathing glow over the rune or the creature
         if (active && BreathingGlowPlacement() is { } glow)
@@ -194,16 +200,31 @@ public partial class StickyNoteWindow
     private void ShowBreathingGlow(Point centre, double radius)
     {
         var c = _currentTheme.GlowBrush.Color;
+        // over a floating creature the glow floats with it: it goes into the creature's layer
+        Panel parent = LivingLayer;
+        if (_creatureLayer != null && _currentSkin.Key == NoteSkin.DeepSeaKey)
+        {
+            parent = _creatureLayer;
+            centre = new Point(centre.X - _creatureOrigin.X, centre.Y - _creatureOrigin.Y);
+        }
+        if (_breathingGlow != null && VisualTreeHelper.GetParent(_breathingGlow) != parent) HideBreathingGlow();
         if (_breathingGlow == null)
         {
             _breathingGlow = new Ellipse { IsHitTestVisible = false, Opacity = 0 };
-            LivingLayer.Children.Add(_breathingGlow);
-            _breathingGlow.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 0.55, TimeSpan.FromSeconds(2.2))
+            parent.Children.Add(_breathingGlow);
+            if (parent == _creatureLayer)
             {
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-            }.AtFps(12)); // a slow breath needs few frames: each one repaints the whole (layered) window
+                ApplySeaFrame(); // the sea's own clock sets its brightness, in step with the rest of the scene
+            }
+            else
+            {
+                _breathingGlow.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 0.55, TimeSpan.FromSeconds(2.2))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                }.AtFps(12)); // a slow breath needs few frames: each one repaints the whole (layered) window
+            }
         }
         _breathingGlow.Fill = new RadialGradientBrush
         {
@@ -223,8 +244,186 @@ public partial class StickyNoteWindow
     {
         if (_breathingGlow == null) return;
         _breathingGlow.BeginAnimation(OpacityProperty, null); // no animation left running
-        LivingLayer.Children.Remove(_breathingGlow);
+        (VisualTreeHelper.GetParent(_breathingGlow) as Panel)?.Children.Remove(_breathingGlow);
         _breathingGlow = null;
+    }
+
+    // ---------------------------------------------------------------- Deep Sea: rising bubbles, floating creature
+
+    // One clock for the whole scene (bubbles, creature, its glow): separate WPF animations would each pick their own
+    // frame times, and every frame of any of them repaints the whole layered window. 15 fps is plenty for slow water.
+    private const int SeaFps = 15;
+
+    private Canvas? _creatureLayer;
+    private Point _creatureOrigin;
+    private TranslateTransform? _creatureMove;
+    private ScaleTransform? _creatureSquash;
+    private RotateTransform? _creatureRock;
+    private string _creatureKind = "";
+    private readonly List<SeaBubble> _bubbles = new();
+    private string _seaLifeFor = ""; // size, creature and colour the layers were built for
+    private DispatcherTimer? _seaClock;
+    private double _seaTime;         // seconds of movement so far; only counts while the note is in use
+    private DateTime _seaLastTick;
+
+    /// <param name="Full">Its opacity in mid-water (dimmed like the vignette would at its place).</param>
+    /// <param name="Phase">Where on its way up it starts (0 = bottom, 1 = surface): where the painter puts it.</param>
+    private sealed record SeaBubble(FrameworkElement Element, TranslateTransform Move, double Travel, double Duration, double Full, double Phase, double Wobble);
+
+    private void UpdateSeaLife(bool active)
+    {
+        double w = RootGrid.ActualWidth, h = RootGrid.ActualHeight;
+        bool want = LivingOn && _currentSkin.Key == NoteSkin.DeepSeaKey && SkinArtHost.Drawing != null;
+        string tag = _note.Id.ToString("N").Substring(0, 4).ToUpperInvariant();
+        string creature = DeepSeaArt.Resolve(_note.GetEmblem(NoteSkin.DeepSeaKey), tag);
+        string key = want ? $"{w:0}x{h:0}|{RuneBottomReserve(h):0}|{creature}|{_currentTheme.GlowBrush.Color}|{_currentTheme.BgBrush.Color}" : "";
+        if (key != _seaLifeFor)
+        {
+            RemoveSeaLife();
+            _seaLifeFor = key;
+            if (want) BuildSeaLife(w, h, tag, creature);
+        }
+        if (!want) return;
+        if (active) StartSeaLife();
+        else StopSeaLife();
+    }
+
+    private void BuildSeaLife(double w, double h, string tag, string creature)
+    {
+        // the creature (with its glow, added later) in a layer of its own, dimmed like the vignette would
+        if (DeepSeaArt.CreaturePlacement(w, h, RuneBottomReserve(h)) is { } place)
+        {
+            var (origin, box) = place;
+            _creatureOrigin = origin;
+            _creatureKind = creature;
+            var body = new DrawingHost
+            {
+                Drawing = DeepSeaArt.CreatureDrawing(creature, box, _currentTheme, tag),
+                IsHitTestVisible = false,
+                // moved, squeezed and rocked as a picture instead of drawing its gradients again (measured a little cheaper)
+                CacheMode = new BitmapCache { EnableClearType = false },
+            };
+            _creatureMove = new TranslateTransform();
+            _creatureSquash = new ScaleTransform(1, 1, box * 0.55, box * 0.06);  // jellyfish: from the top of the bell
+            _creatureRock = new RotateTransform(0, box * 0.55, box * 0.52);      // nautilus: around the shell
+            _creatureLayer = new Canvas
+            {
+                IsHitTestVisible = false,
+                Opacity = DeepSeaArt.VignetteVisibility(w, h, new Point(origin.X + box / 2, origin.Y + box / 2)),
+                RenderTransform = new TransformGroup { Children = { _creatureSquash, _creatureRock, _creatureMove } },
+            };
+            _creatureLayer.Children.Add(body);
+            Canvas.SetLeft(_creatureLayer, origin.X);
+            Canvas.SetTop(_creatureLayer, origin.Y);
+            LivingLayer.Children.Insert(0, _creatureLayer);
+        }
+
+        // the bubbles: each sits where the painter would put it and later rises from the bottom of the column to the surface
+        var glow = _currentTheme.GlowBrush.Color;
+        double floor = h - 24, surface = DeepSeaArt.Surface + 8;
+        foreach (var (c, r) in DeepSeaArt.Bubbles(w, h, tag))
+        {
+            var group = new DrawingGroup();
+            using (var dc = group.Open()) DeepSeaArt.DrawBubble(dc, new Point(0, 0), r, glow);
+            group.Freeze();
+            double travel = floor - surface;
+            if (travel < 40) continue;
+            var move = new TranslateTransform();
+            var bubble = new DrawingHost { Drawing = group, IsHitTestVisible = false, RenderTransform = move };
+            Canvas.SetLeft(bubble, c.X);
+            Canvas.SetTop(bubble, floor);
+            LivingLayer.Children.Add(bubble);
+            // bigger bubbles rise faster: about 25-45 px a second
+            _bubbles.Add(new SeaBubble(bubble, move, travel, travel / (25 + r * 5), DeepSeaArt.VignetteVisibility(w, h, c),
+                Math.Clamp((floor - c.Y) / travel, 0, 1), 1.8 + _livingRandom.NextDouble() * 1.6));
+        }
+        _seaTime = 0;
+        ApplySeaFrame(); // the picture at rest: everything where the painter would put it
+    }
+
+    private void StartSeaLife()
+    {
+        if (_seaClock == null)
+        {
+            _seaClock = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromSeconds(1.0 / SeaFps) };
+            _seaClock.Tick += (s, e) =>
+            {
+                var now = DateTime.UtcNow;
+                _seaTime += Math.Min(0.2, (now - _seaLastTick).TotalSeconds); // a stall doesn't make things jump
+                _seaLastTick = now;
+                ApplySeaFrame();
+            };
+        }
+        if (_seaClock.IsEnabled) return;
+        _seaLastTick = DateTime.UtcNow;
+        _seaClock.Start();
+    }
+
+    /// <summary>Stops the clock: everything stays where it is and goes on from there next time.</summary>
+    private void StopSeaLife() => _seaClock?.Stop();
+
+    /// <summary>Puts the bubbles, the creature and its glow where they are at <see cref="_seaTime"/>.</summary>
+    private void ApplySeaFrame()
+    {
+        double t = _seaTime;
+        foreach (var b in _bubbles)
+        {
+            double p = (b.Phase + t / b.Duration) % 1;
+            b.Move.Y = -p * b.Travel;
+            b.Move.X = 1.8 * Math.Sin(2 * Math.PI * t / b.Wobble);
+            // fades in leaving the bottom, out at the surface
+            double fade = p < 0.12 ? p / 0.12 : p > 0.85 ? (1 - p) / 0.15 : 1;
+            b.Element.Opacity = b.Full * fade;
+        }
+
+        if (_creatureMove != null && _creatureSquash != null && _creatureRock != null)
+        {
+            switch (_creatureKind)
+            {
+                case "Jellyfish":
+                {
+                    // a pulse every 3.4 s: the bell squeezes and the jellyfish shoots up a little, then sinks slowly
+                    double u = t % 3.4 / 3.4;
+                    _creatureMove.Y = u < 0.22 ? -6 * EaseOut(u / 0.22) : -6 * (1 - EaseInOut((u - 0.22) / 0.78));
+                    _creatureSquash.ScaleY = u < 0.08 ? 1 - 0.07 * EaseInOut(u / 0.08)
+                        : u < 0.24 ? 0.93 + 0.10 * EaseInOut((u - 0.08) / 0.16)
+                        : u < 0.5 ? 1.03 - 0.03 * EaseInOut((u - 0.24) / 0.26)
+                        : 1;
+                    break;
+                }
+                case "Anglerfish":
+                    // hovers in place, drifting slowly forward and back
+                    _creatureMove.Y = 2.5 * Math.Sin(2 * Math.PI * t / 4.6);
+                    _creatureMove.X = 3.5 * Math.Sin(2 * Math.PI * t / 7.2);
+                    break;
+                default: // Nautilus: bobs and rocks
+                    _creatureMove.Y = 3 * Math.Sin(2 * Math.PI * t / 5.2);
+                    _creatureRock.Angle = 3 * Math.Sin(2 * Math.PI * t / 6.6);
+                    break;
+            }
+        }
+
+        // the creature's light breathes (4.4 s), in the same frames as everything else
+        if (_breathingGlow != null && _creatureLayer != null && VisualTreeHelper.GetParent(_breathingGlow) == _creatureLayer)
+        {
+            _breathingGlow.Opacity = 0.55 * (0.5 - 0.5 * Math.Cos(2 * Math.PI * t / 4.4));
+        }
+    }
+
+    private static double EaseOut(double x) => 1 - (1 - x) * (1 - x);
+    private static double EaseInOut(double x) => 0.5 - 0.5 * Math.Cos(Math.PI * Math.Clamp(x, 0, 1));
+
+    private void RemoveSeaLife()
+    {
+        _seaClock?.Stop();
+        if (_breathingGlow != null && _creatureLayer != null && VisualTreeHelper.GetParent(_breathingGlow) == _creatureLayer) HideBreathingGlow();
+        foreach (var b in _bubbles) LivingLayer.Children.Remove(b.Element);
+        _bubbles.Clear();
+        if (_creatureLayer != null) LivingLayer.Children.Remove(_creatureLayer);
+        _creatureLayer = null;
+        _creatureMove = null;
+        _creatureSquash = null;
+        _creatureRock = null;
     }
 
     // ---------------------------------------------------------------- Cyberpunk: glitch when an edit is saved

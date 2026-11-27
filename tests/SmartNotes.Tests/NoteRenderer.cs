@@ -44,6 +44,7 @@ public static class NoteRenderer
         if (set == "settingspages") return RenderSettingsPages(outDir, storage, settings);
         if (set == "dialogs") return RenderDialogs(outDir);
         if (set == "readme") return RenderReadme(outDir, storage, settings);
+        if (set == "livingcost") return LivingCost(storage, settings);
 
         var shots = set switch
         {
@@ -192,6 +193,54 @@ public static class NoteRenderer
         dialog.Close();
         Save(Sheet(tiles), Path.Combine(outDir, "sheet-settingspages.png"));
         Console.WriteLine($"Rendered {tiles.Count} picture(s) to {outDir}");
+        return 0;
+    }
+
+    /// <summary>
+    /// <c>--render &lt;folder&gt; livingcost</c>: what each living animation costs. A note of each theme is shown on a
+    /// screen without the mouse, measured still and then animating (marked as hovered), in this process. Unlike the
+    /// app-wide <c>--perf</c>, nothing has the focus, so no text caret blinks and Windows' foreground rules can't
+    /// change the result between runs. Prints percent of one core.
+    /// </summary>
+    private static int LivingCost(NoteStorageService storage, SettingsService settings)
+    {
+        settings.Settings.LivingThemes = true;
+        var cursor = System.Windows.Forms.Cursor.Position;
+        var screen = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => !s.Bounds.Contains(cursor)) ?? System.Windows.Forms.Screen.PrimaryScreen!;
+        var me = System.Diagnostics.Process.GetCurrentProcess();
+        double Measure(int seconds)
+        {
+            me.Refresh();
+            var before = me.TotalProcessorTime;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            Pump(seconds * 1000);
+            me.Refresh();
+            return (me.TotalProcessorTime - before).TotalMilliseconds / sw.Elapsed.TotalMilliseconds * 100;
+        }
+
+        Console.WriteLine("Living animations, one 340 x 360 note, percent of one core (still / animating):");
+        foreach (var (skin, color, creature) in new[]
+        {
+            ("Classic", "Cyan", ""), ("Astral", "Violet", ""), ("EldenRing", "Gold", ""), ("Cyberpunk", "Rose", ""),
+            ("DeepSea", "Cyan", "Jellyfish"), ("DeepSea", "Violet", "Anglerfish"), ("DeepSea", "Amber", "Nautilus"),
+        })
+        {
+            var note = Sample(skin, color, skin, "Some text in the note\nand a second line");
+            note.Height = 360;
+            if (creature.Length > 0) note.SetEmblem(NoteSkin.DeepSeaKey, creature);
+            storage.AddNote(note);
+            var win = new StickyNoteWindow(note, storage, settings, _ => { }, _ => { }) { ShowActivated = false };
+            win.Show();
+            win.MoveToScreenPosition(screen.WorkingArea.Left + 120, screen.WorkingArea.Top + 120);
+            Pump(3500); // the first paint, fonts and code loading settle first
+            double still = Measure(6);
+            typeof(StickyNoteWindow).GetField("_hovered", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(win, true);
+            win.UpdateLiving();
+            Pump(600);
+            double moving = Measure(8);
+            win.Close();
+            Console.WriteLine($"  {(skin + " " + creature).Trim(),-22}{still,6:0.00} % / {moving,6:0.00} %");
+        }
         return 0;
     }
 
@@ -403,10 +452,27 @@ public static class NoteRenderer
             Pump(ms);
             return Render((FrameworkElement)w.Content);
         }
+        // Deep Sea: the same note twice, 1.6 s apart (bubbles higher up, the creature moved)
+        BitmapSource? Twice(StickyNoteWindow w)
+        {
+            var first = After(w, "", 1200);
+            Pump(1600);
+            return first == null ? null : SideBySide(first, Render((FrameworkElement)w.Content));
+        }
+        NoteItem Sea(string creature, string color)
+        {
+            var n = Sample("DeepSea", color, creature, "Watch the bubbles.");
+            n.SetEmblem(NoteSkin.DeepSeaKey, creature);
+            n.Height = 340;
+            return n;
+        }
         var sealNote = Sample("Medieval", "Rose", "Last Will", "Sealed and locked.");
         sealNote.IsLocked = true;
         return new()
         {
+            ("living-deepsea-jellyfish", Sea("Jellyfish", "Cyan"), Twice),
+            ("living-deepsea-anglerfish", Sea("Anglerfish", "Violet"), Twice),
+            ("living-deepsea-nautilus", Sea("Nautilus", "Amber"), Twice),
             ("living-medieval-seal", sealNote, w => After(w, "", 900)),
             ("living-astral-star", Sample("Astral", "Violet", "Night watch", "Look up."), w => After(w, "LaunchShootingStar", 260)),
             ("living-elden-rune", Sample("EldenRing", "Gold", "Grace", "The rune breathes."), w => After(w, "", 2000)),

@@ -40,12 +40,24 @@ public static class PerfReport
         string[] skins = Environment.GetEnvironmentVariable("SMARTNOTES_PERF_OLDSKINS") == "1"
             ? new[] { "Classic", "Paper", "Cyberpunk", "Medieval", "EldenRing", "Astral", "Classic", "Paper", "Cyberpunk", "Medieval" }
             : new[] { "Classic", "Paper", "Cyberpunk", "Medieval", "EldenRing", "Astral", "Terminal", "Blueprint", "InkWashi", "DeepSea" };
+        // SMARTNOTES_PERF_WIDTH: note width (default 290; at 280-340 some headers are scaled down to fit)
+        double width = double.TryParse(Environment.GetEnvironmentVariable("SMARTNOTES_PERF_WIDTH"), out var wv) ? wv : 290;
+        // A note under the mouse counts as hovered and animates the whole time, so "idle" would measure that animation:
+        // the notes go on a screen without the mouse, or at least away from it.
+        var cursor = System.Windows.Forms.Cursor.Position;
+        var screen = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => !s.Bounds.Contains(cursor)) ?? System.Windows.Forms.Screen.PrimaryScreen!;
+        double left = screen.WorkingArea.Left + 40, top = screen.WorkingArea.Top + 40;
+        if (screen.Bounds.Contains(cursor))
+        {
+            Console.WriteLine("  (only one screen: keep the mouse off the notes while this runs)");
+            if (cursor.Y < screen.WorkingArea.Top + screen.WorkingArea.Height / 2) top = screen.WorkingArea.Bottom - 700;
+        }
         for (int i = 0; i < skins.Length; i++)
         {
             notes.Add(new NoteItem
             {
                 Title = skins[i], Content = "Some text in the note\nand a second line", SkinKey = skins[i], ColorKey = "Cyan",
-                X = 60 + (i % 5) * 300, Y = 60 + (i / 5) * 330, Width = 290, Height = 310,
+                X = left + (i % 5) * (width + 10), Y = top + (i / 5) * 330, Width = width, Height = 310,
             });
         }
         // as users have it; SMARTNOTES_PERF_LIVING=0 measures without living themes
@@ -84,8 +96,15 @@ public static class PerfReport
         return app.Process;
     }
 
-    /// <summary>The app's CPU use over a few seconds, in percent of one core.</summary>
+    /// <summary>The app's CPU use in percent of one core: the median of three samples over the given time, which keeps
+    /// one-off work (a memory trim, a save, UI Automation) from deciding the result.</summary>
     private static double Cpu(AppDriver app, int seconds)
+    {
+        var samples = Enumerable.Range(0, 3).Select(_ => CpuOnce(app, Math.Max(3, seconds / 3))).OrderBy(v => v).ToList();
+        return samples[1];
+    }
+
+    private static double CpuOnce(AppDriver app, int seconds)
     {
         var p = Refresh(app);
         var before = p.TotalProcessorTime;

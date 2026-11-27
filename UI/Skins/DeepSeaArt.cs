@@ -71,7 +71,53 @@ public static class DeepSeaArt
         _ => new WpfPoint(origin.X + box * 0.55, origin.Y + box * 0.2),
     };
 
-    public static Drawing Build(double w, double h, NoteColorTheme theme, string tag, double bottomReserve, string? creature)
+    /// <summary>Where the bubbles stop rising: the wavering line under the header.</summary>
+    public const double Surface = HeaderBottom;
+
+    /// <summary>The column of bubbles as painted: centre and radius of each, bottom one last.</summary>
+    public static IReadOnlyList<(WpfPoint Centre, double Radius)> Bubbles(double w, double h, string tag)
+    {
+        int seed = Seed(tag);
+        double bx = Hash(9, seed) < 0.5 ? M + 14 : w - M - 14;
+        var list = new List<(WpfPoint, double)>();
+        for (int i = 0; i < 6; i++)
+        {
+            double y = HeaderBottom + 20 + i * (h - HeaderBottom - 60) / 6 + Hash(i, seed + 501) * 10;
+            double r = 1.4 + Hash(i, seed + 503) * 2.4;
+            list.Add((new WpfPoint(bx + (Hash(i, seed + 507) - 0.5) * 10, y), r));
+        }
+        return list;
+    }
+
+    /// <summary>One bubble around (0, 0): a faint film, a pale rim and a highlight.</summary>
+    public static void DrawBubble(DrawingContext dc, WpfPoint c, double r, WpfColor glow)
+    {
+        dc.DrawEllipse(Solid(glow, 0.04), Line(Hex("#CDEFF2"), 0.35, 0.6), c, r, r);
+        dc.DrawEllipse(Solid(Colors.White, 0.5), null, new WpfPoint(c.X - r * 0.35, c.Y - r * 0.35), r * 0.25, r * 0.25);
+    }
+
+    /// <summary>The creature alone, its box at (0, 0) (for the living theme, which lets it float).</summary>
+    public static Drawing CreatureDrawing(string creature, double box, NoteColorTheme theme, string tag)
+    {
+        var group = new DrawingGroup();
+        using (var dc = group.Open()) DrawCreature(dc, creature, new WpfPoint(0, 0), box, theme.GlowBrush.Color, theme.BgBrush.Color, Seed(tag));
+        group.Freeze();
+        return group;
+    }
+
+    /// <summary>How much of a layer drawn above the painted body shows through the vignette at a point (1 = all): the
+    /// living layers sit above the darkened edges, so they are dimmed by the same amount instead.</summary>
+    public static double VignetteVisibility(double w, double h, WpfPoint p)
+    {
+        double dx = (p.X - w / 2) / (0.78 * w), dy = (p.Y - h / 2) / (0.78 * h);
+        double t = Math.Sqrt(dx * dx + dy * dy);
+        double dark = t <= 0.6 ? 0 : Math.Min(1, (t - 0.6) / 0.4) * 0.45;
+        return 1 - dark;
+    }
+
+    /// <param name="separateLife">Living themes: leave out the bubbles and the creature; the note window draws them as
+    /// layers of their own (<see cref="Bubbles"/>, <see cref="CreatureDrawing"/>) so they can move.</param>
+    public static Drawing Build(double w, double h, NoteColorTheme theme, string tag, double bottomReserve, string? creature, bool separateLife = false)
     {
         WpfColor glow = theme.GlowBrush.Color;
         WpfColor bg = theme.BgBrush.Color;
@@ -135,18 +181,13 @@ public static class DeepSeaArt
             }
 
             // A few bubbles rising along one side
-            double bx = Hash(9, seed) < 0.5 ? M + 14 : w - M - 14;
-            for (int i = 0; i < 6; i++)
+            if (!separateLife)
             {
-                double y = HeaderBottom + 20 + i * (h - HeaderBottom - 60) / 6 + Hash(i, seed + 501) * 10;
-                double r = 1.4 + Hash(i, seed + 503) * 2.4;
-                var c = new WpfPoint(bx + (Hash(i, seed + 507) - 0.5) * 10, y);
-                dc.DrawEllipse(Solid(glow, 0.04), Line(Hex("#CDEFF2"), 0.35, 0.6), c, r, r);
-                dc.DrawEllipse(Solid(Colors.White, 0.5), null, new WpfPoint(c.X - r * 0.35, c.Y - r * 0.35), r * 0.25, r * 0.25);
+                foreach (var (c, r) in Bubbles(w, h, tag)) DrawBubble(dc, c, r, glow);
             }
 
             // The creature, lower right, clear of the footer / input row
-            if (CreaturePlacement(w, h, bottomReserve) is { } placement)
+            if (!separateLife && CreaturePlacement(w, h, bottomReserve) is { } placement)
             {
                 var (origin, box) = placement;
                 DrawCreature(dc, Resolve(creature, tag), origin, box, glow, bg, seed);

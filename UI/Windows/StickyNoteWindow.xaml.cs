@@ -565,7 +565,8 @@ public partial class StickyNoteWindow : Window
 
         string tag = _note.Id.ToString("N").Substring(0, 4).ToUpperInvariant();
         SkinArtHost.Drawing = SkinArt.Build(_currentSkin, w, h, _currentTheme, tag, VisualTreeHelper.GetDpi(this).PixelsPerDip,
-            RuneBottomReserve(h), _note, title: TxtTitle.Text ?? "", titleBand: TitleBand()); // the title as typed (Ink & Washi seal)
+            RuneBottomReserve(h), _note, title: TxtTitle.Text ?? "", titleBand: TitleBand(), // the title as typed (Ink & Washi seal)
+            livingParts: LivingOn); // parts that move are drawn by the living layers instead
         UpdateLiving(); // the rune / creature glow follows the new size
     }
 
