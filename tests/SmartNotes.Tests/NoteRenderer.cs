@@ -45,6 +45,17 @@ public static class NoteRenderer
         if (set == "dialogs") return RenderDialogs(outDir);
         if (set == "readme") return RenderReadme(outDir, storage, settings);
         if (set == "livingcost") return LivingCost(storage, settings);
+        if (set == "seatile")
+        {
+            // empty Deep Sea water (no creature, no bubbles), for drawing creature ideas onto
+            var theme = NoteSkin.Get(NoteSkin.DeepSeaKey).Tint(NoteColorTheme.Get("Cyan"));
+            var art = SkinArt.Build(NoteSkin.Get(NoteSkin.DeepSeaKey), 240, 240, theme, "B0A7", 2, 0, new NoteItem { SkinKey = NoteSkin.DeepSeaKey }, "", null, livingParts: true)!;
+            var tileVisual = new DrawingVisual();
+            using (var dc = tileVisual.RenderOpen()) dc.DrawDrawing(art);
+            Save(ToBitmap(tileVisual, 240, 240, 2), Path.Combine(outDir, "sea-empty.png"));
+            Console.WriteLine($"Rendered sea-empty.png to {outDir}");
+            return 0;
+        }
 
         var shots = set switch
         {
