@@ -132,7 +132,7 @@ public class NoteStorageService
     }
 
     /// <summary>Fills in what a damaged or hand-edited notes.json left out (null lists crash the note window).</summary>
-    private static NoteItem Repair(NoteItem note)
+    internal static NoteItem Repair(NoteItem note)
     {
         if (note.Id == Guid.Empty) note.Id = Guid.NewGuid();
         note.Title ??= "";
@@ -316,7 +316,8 @@ public class NoteStorageService
     /// Moves a note to the 48-hour trash (or deletes it for good). The trash copy is written first: if that fails,
     /// the note stays a note and false is returned, so a delete can never lose it.
     /// </summary>
-    public bool DeleteNote(Guid id, bool permanent = false)
+    /// <param name="deletedAt">When another PC deleted it (sync); now if left out. The trash keeps it 48 hours from now either way.</param>
+    public bool DeleteNote(Guid id, bool permanent = false, DateTime? deletedAt = null)
     {
         lock (_lock)
         {
@@ -336,7 +337,7 @@ public class NoteStorageService
             {
                 _notes.Remove(existing);
                 Save();
-                RaiseQuietly(() => NoteDeleted?.Invoke(id, DateTime.Now));
+                RaiseQuietly(() => NoteDeleted?.Invoke(id, deletedAt ?? DateTime.Now));
             }
             if (permanent)
             {
@@ -446,7 +447,12 @@ public class NoteStorageService
                         if (!_notes.Any(n => n.Id == note.Id))
                         {
                             _notes.Add(note);
-                            Save();
+                            if (!Save())
+                            {
+                                // the trash copy is the only one on disk: keep it, or the note is gone at the next start
+                                _notes.Remove(note);
+                                return null;
+                            }
                         }
 
                         File.Delete(filePath);

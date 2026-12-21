@@ -290,4 +290,39 @@ public static class StorageTests
         Assert.Equal(10, dirs.Length, "snapshot count after pruning");
         Assert.False(dirs.Any(d => d.EndsWith("-r0") || d.EndsWith("-r1")), "the two oldest were pruned");
     }
+
+    [Test]
+    public static void Trash_RestoreThatCannotBeSaved_KeepsTheTrashCopy()
+    {
+        var storage = new NoteStorageService();
+        var note = SampleNote("Precious");
+        storage.AddNote(note);
+        storage.DeleteNote(note.Id);
+        using (new FileStream(TestData.PathIn("notes.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.True(storage.RestoreNoteFromTrash(note.Id) == null, "says that it did not work");
+        }
+        Assert.Equal(1, storage.GetDeletedNotes().Count(n => n.Id == note.Id), "still in the trash");
+        Assert.NotNull(storage.RestoreNoteFromTrash(note.Id), "works once notes.json is free again");
+        Assert.Equal("Precious", new NoteStorageService().Notes.Single(n => n.Id == note.Id).Title, "saved");
+    }
+
+    [Test]
+    public static void Settings_AFileThatIsLockedForAMoment_IsWaitedFor()
+    {
+        File.WriteAllText(TestData.PathIn("settings.json"), """{"DefaultColorKey":"Violet"}""");
+        var locked = new FileStream(TestData.PathIn("settings.json"), FileMode.Open, FileAccess.Read, FileShare.None);
+        var release = Task.Delay(300).ContinueWith(_ => locked.Dispose());
+        var settings = new SettingsService();
+        release.Wait();
+        Assert.Equal("Violet", settings.Settings.DefaultColorKey, "the real settings, not the defaults");
+    }
+
+    [Test]
+    public static void Notes_TheMenuPreviewIsNotSaved()
+    {
+        var storage = new NoteStorageService();
+        storage.AddNote(SampleNote("Groceries"));
+        Assert.False(File.ReadAllText(TestData.PathIn("notes.json")).Contains("SnippetPreview"), "only real note data in notes.json");
+    }
 }

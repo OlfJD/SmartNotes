@@ -32,6 +32,9 @@ public static class AppMenu
         return item;
     }
 
+    /// <summary>Text from a note as a menu header: WPF would take its first underscore as an access key and hide it.</summary>
+    public static string Literal(string text) => text.Replace("_", "__");
+
     /// <summary>A row that opens a submenu; add children to its Items.</summary>
     public static MenuItem Sub(string header, string? iconKey, MenuTone tone = MenuTone.Normal)
     {
@@ -43,16 +46,17 @@ public static class AppMenu
     /// <summary>A small non-clickable section label.</summary>
     public static MenuItem Heading(string text)
     {
-        return new MenuItem
+        var heading = new MenuItem
         {
             Header = text.ToUpperInvariant(),
             IsEnabled = false,
             Opacity = 1.0,
             FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
             Foreground = Resource("TextMutedBrush"),
             Padding = new Thickness(9, 5, 9, 2)
         };
+        heading.SetResourceReference(Control.FontWeightProperty, "MenuItemFontWeight");
+        return heading;
     }
 
     public static Separator Separator() => new Separator();
@@ -67,7 +71,7 @@ public static class AppMenu
             _ => null
         };
         if (textKey != null) item.SetResourceReference(Control.ForegroundProperty, textKey);
-        if (tone == MenuTone.Accent) item.FontWeight = FontWeights.SemiBold;
+        if (tone == MenuTone.Accent) item.SetResourceReference(Control.FontWeightProperty, "MenuStrongFontWeight");
 
         // A checked row shows the check glyph instead of its icon.
         if (iconKey != null && !isChecked)

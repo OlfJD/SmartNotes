@@ -12,7 +12,13 @@ public static class AtomicFile
     public static void WriteAllText(string path, string contents, string? backupPath = null)
     {
         string tempPath = path + ".tmp";
-        File.WriteAllText(tempPath, contents);
+        // Down to the disk before it replaces the real file: otherwise Windows may have done the replacing but not yet
+        // the writing when the power fails, which leaves a file full of zeros
+        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            using (var writer = new StreamWriter(stream, leaveOpen: true)) writer.Write(contents);
+            stream.Flush(flushToDisk: true);
+        }
 
         if (File.Exists(path))
         {

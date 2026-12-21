@@ -236,6 +236,7 @@ public class NoteColorTheme
                     AccentHex = primary
                 };
 
+                if (CustomThemesCache.Count > 64) CustomThemesCache.Clear(); // dragging through colours makes one for each
                 CustomThemesCache[primary] = created;
                 return created;
             }

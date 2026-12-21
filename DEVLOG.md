@@ -71,7 +71,7 @@ When `PinMode == NotePinMode.DesktopStuck`:
 - Modifications to text content, task checklist items, note position (`LocationChanged`), and dimensions (`SizeChanged`) trigger a 400ms debounced timer, avoiding excessive disk I/O while ensuring zero data loss.
 
 ## Note Skins (Cyberpunk, Elden Ring)
-Skins change the whole look of a note (silhouette, surface, fonts, icon colours) and are chosen per note in the palette popup ("Note Style") or as the default for new notes in Settings.
+Skins change the whole look of a note (silhouette, surface, fonts, icon colours) and are chosen per note in the theme picker (palette button) or as the default for new notes in Settings > Appearance.
 
 **How it works (replaces the abandoned ControlTemplate-swap plan from the `SmartNotes_theme` branch):**
 - There is still exactly one `StickyNoteWindow` layout, so every feature works in every skin. A skin is a `NoteSkin` entry (`Core/Models/NoteSkin.cs`): insets, fonts, panel shape, chrome ink colours and a `Tint` function that re-colours the note's own `NoteColorTheme`.
@@ -79,7 +79,7 @@ Skins change the whole look of a note (silhouette, surface, fonts, icon colours)
 - Skins with `CustomArt = true` switch the rounded card off and paint their own non-rectangular body into `SkinArtHost` (`UI/Skins/CyberpunkArt.cs`, `UI/Skins/EldenScrollArt.cs`), redrawn on resize. The art constants must match the skin's `ContentInset` / `HeaderTopPad`.
 - Bundled OFL fonts live in `Assets/Fonts` (each with its licence file) and are embedded as resources.
 - Each skin can name an icon pack (`NoteSkin.IconPack`). `LucideIcon.Pack` is inherited down the note surface and resolves `{Pack}Icon_{key}` / `{Pack}IconFill_{key}` from `UI/Icons/SkinIcons.xaml`, falling back to Lucide for anything the pack does not define. Menus, popups and Settings stay on Lucide.
-- To add a skin: add a `NoteSkin` to `NoteSkin.All`, an art class if it needs its own shape, a button in the popup and a `Skin_*` localization key.
+- To add a skin: add a `NoteSkin` to `NoteSkin.All`, an art class if it needs its own shape and a `Skin_*` localization key. Its tile in the picker and in Settings comes by itself (`SkinThumbnail`).
 - Cyberpunk cells (header groups, checklist/copy rows, input row) use `UI/Skins/CutBorder.cs`, a `Border` that chamfers two corners when `Cut > 0` and renders as a normal Border otherwise.
 
 ## App chrome: design tokens and menus
@@ -92,7 +92,7 @@ Skins change the whole look of a note (silhouette, surface, fonts, icon colours)
   - `AppMenu` leaves Normal-tone icons uncoloured so they inherit the row's icon colour (and its hover colour); Danger uses `MenuDangerBrush`.
   - Cut corners (Cyberpunk) come from `CutBorder` with `MenuPanelCut` / `MenuChoiceCut`; Paper's glue strip is `MenuTopStripHeight`.
   - Define tokens as real brushes/styles, not `<StaticResource>` alias entries: those resolved to the wrong value in testing.
-- **Sync folder** (v2.7.0, 2026-11-27): Settings > Desktop & System > Sync Folder (`AppSettings.SyncFolder`, off by default). `Core/Services/SyncService.cs`, rules in `Core/Models/SyncMerge.cs`.
+- **Sync folder** (v2.7.0, 2026-11-27): Settings > General > Sync Folder (`AppSettings.SyncFolder`, off by default). `Core/Services/SyncService.cs`, rules in `Core/Models/SyncMerge.cs`.
   - **Design: one file per PC.** The notes stay in the local data folder exactly as before (and work offline). Each PC also writes `<folder>\SmartNotes Sync\notes-<PC name>-<id>.json` (its notes and the notes it deleted) 3 s after its last save, and only when something changed; it never writes another PC's file, so OneDrive / Dropbox never make conflict copies, and a NAS that is offline only delays syncing. The plan in the backlog was to move the data into the folder and merge one shared notes.json; this avoids both the move and concurrent writes to one file.
   - **Reading**: a `FileSystemWatcher` on the folder (1.5 s settle) plus a check every minute (watchers miss events on network and cloud folders), at startup and when the folder is changed. Files that didn't change since the last read are skipped; half-written or damaged files are skipped and read again next time.
   - **Rules** (`SyncMerge.Plan`, pure): per note the newest version wins, measured by `NoteItem.SyncStamp` = the later of `ModifiedAt` (text, tasks, copy rows, drawing) and the new `ChangedAt` (colour, theme, emblem, font size, opacity, pin, lock, link, reminder, repeat daily; stamped in `SaveNoteState` from a style fingerprint). Position and size stay per PC. A deletion wins over every change made before it and loses to a change made after it; deletions are remembered for 90 days in `<data>\sync-deleted.json` (fed by new `NoteStorageService.NoteDeleted` / `NoteRestored` events). Untouched welcome notes (`NoteItem.IsSample`) are not synced, so a new PC doesn't hand its two welcome notes to every other PC.
@@ -105,7 +105,7 @@ Skins change the whole look of a note (silhouette, surface, fonts, icon colours)
   - **Counts as content**: a stroke revision counter is part of `ContentFingerprint` (drawing changes "modified" and starts a new earlier version after a pause); `NoteVersion.Sketch` keeps the drawing in Earlier Versions, and restoring brings it back. Clear first saves the drawing as an earlier version, then empties it ("Cleared, kept in Earlier Versions"), so there is no confirmation dialog.
   - Copy All Content copies a sketch note as a picture; Export as Markdown writes a PNG next to the .md and links it.
   - Tests: 3 unit tests (round trip, unreadable data, versions) and 1 end-to-end test (drawing shown at start, Clear saves an earlier version, mode switches saved).
-- **Living themes** (v2.7.0, 2026-11-27): Settings > Note Appearance > Living Themes (`AppSettings.LivingThemes`; on by default since the second round below). `UI/Windows/StickyNoteWindow.Living.cs`. Two canvases in the note: `LivingLayer` behind the content, `LivingOverlay` in front (both not hit-testable).
+- **Living themes** (v2.7.0, 2026-11-27): Settings > Appearance > Living Themes (`AppSettings.LivingThemes`; on by default since the second round below). `UI/Windows/StickyNoteWindow.Living.cs`. Two canvases in the note: `LivingLayer` behind the content, `LivingOverlay` in front (both not hit-testable).
   - **Only while focused or hovered** (`UpdateLiving` on Activated / Deactivated / MouseEnter / MouseLeave / visibility, skin and size changes): Astral launches a shooting star every 3–8 s (a gradient streak falling to the left, 0.75 s); Elden Ring and Deep Sea get a breathing radial glow over the rune (`EldenRingArt.RunePlacement`) or the creature's light (`DeepSeaArt.CreaturePlacement` / `GlowPoint`: the bell, the lure, the shell). When the note is left alone the timer stops and the glow is removed, so no animation keeps running.
   - **Events**: Cyberpunk glitches when an edit is saved (content jumps sideways in discrete steps for 220 ms, a few accent slices flicker; not on moves or resizes). Medieval: locking presses a wax seal onto the lower rod (`UI/Skins/WaxSealArt`: uneven wax in the note's seal colour, raised rim, the title's first letter in UnifrakturMaguntia, or a lily; scale 1.7 → 1 with a slight overshoot); it stays while locked and lifts off on unlock.
   - Checked with `--render <folder> living` (the renderer puts these windows on screen at 1 % opacity, because WPF only advances animations for windows it renders).
@@ -121,7 +121,7 @@ Skins change the whole look of a note (silhouette, surface, fonts, icon colours)
   - `NoteSkin.VisualInset`: how far each skin's visible body sits inside its window (Paper 4/3/7/10, Cyberpunk 4, Medieval 9/2 for the rods' finials, Elden Ring and Astral 5). `StickyNoteWindow.GetVisibleScreenRect()` / `VisualInsetPx` (physical pixels, per-monitor DPI); `Core/Native/ScreenRects` deflates and inflates.
   - **Snapping and docking** use the visible bodies: `App.GetOtherNoteRects`, `NoteClusterEngine.GetConnectedCluster`, and in `WM_MOVING` the moving note is deflated, snapped, and inflated again. Two Medieval scrolls used to stop 18 px apart (and so did not count as a stack); now their rods touch.
   - **Corners**: Windows gives fully transparent pixels of a layered window no mouse input, which is why the cut-away corners (Cyberpunk, Paper's fold) could not be grabbed. The corner and top/bottom resize zones now sit on the visible body and are filled with `#01000000` (alpha 1, invisible but hit-testable).
-  - **Settings > Note Appearance preview**: shaped skins paint their body with the real painter behind the mini note (`UI/Skins/SkinArt.Build`, now shared with the note window), with the header row in the painted header strip.
+  - **Settings > Appearance preview**: shaped skins paint their body with the real painter behind the mini note (`UI/Skins/SkinArt.Build`, now shared with the note window), with the header row in the painted header strip.
   - `tests/SmartNotes.Tests/NoteRenderer.cs`: `dotnet run --project tests\SmartNotes.Tests -- --render <folder> [skins|features|menu|settings]` draws real note windows (off-screen, with the unit-test data folder) to PNG files plus a contact sheet. `AssemblyInfo.cs` gives the test project access to the window's named elements (`InternalsVisibleTo`).
 - **Reminders and daily checklists** (v2.7.0, 2026-11-27):
   - **Rules** (`Core/Models/NoteReminder.cs`, `NoteSchedule`, no UI so they test with any clock): `NoteItem.Reminder` = `At` (next time), `Repeat` (None, Daily, Mon–Fri, Weekly, Monthly), `SnoozeUntil`, `Anchor` (first time of a series; later times are counted from it, so a reminder on the 31st is on Feb 28 and back on Mar 31). When it rings: a snooze is used up, a one-off is gone, a repeat moves to its next time after now (missed repeats ring once, not one by one).
@@ -218,7 +218,7 @@ Skins change the whole look of a note (silhouette, surface, fonts, icon colours)
   - The release workflow now also uploads `SmartNotes-win-x64.zip` (the README download link). Version bumped to 2.2.0 in the csproj.
   - The README was rewritten for the themes; images in `docs/images/` (rendered with the real painters off-screen).
 - **Elden Ring colour button** (2026-11-17): the "flask of dye" glyph (`EldenIcon_palette`) is now a small Great Rune, a ring crossed by a staff with a diamond tip, since the button opens the rune picker. Astral shares it.
-- **Skin fonts** are selectable: each `NoteSkin` lists `TitleFonts` / `TextFonts` (`SkinFontOption`: bundled family, weight, size correction). The choice is stored per skin in `AppSettings.SkinTitleFonts` / `SkinTextFonts`, picked in Settings > Note Appearance > Style Fonts, and resolved in `StickyNoteWindow.ApplySkinVisuals()`. To offer another font: drop a static (non-variable) TTF into `Assets/Fonts` and add one `SkinFontOption` line.
+- **Skin fonts** are selectable: each `NoteSkin` lists `TitleFonts` / `TextFonts` (`SkinFontOption`: bundled family, weight, size correction). The choice is stored per skin in `AppSettings.SkinTitleFonts` / `SkinTextFonts`, picked in Settings > Appearance > the theme's fonts, and resolved in `StickyNoteWindow.ApplySkinVisuals()`. To offer another font: drop a static (non-variable) TTF into `Assets/Fonts` and add one `SkinFontOption` line.
 
 ### Skins as of 2026-11-12 (evening)
 - **Classic** – default; header button groups no longer boxed, even corners, no resize grip glyph.
@@ -239,10 +239,11 @@ Skins change the whole look of a note (silhouette, surface, fonts, icon colours)
 - New app icon and the pick-board skill (earlier).
 
 ### Still open
+- **Test status for v2.8.0** (2026-12-21): 133/133 (97 unit, 36 end-to-end), on three screens. New: `HandsOnTests` use the real mouse (theme picker, snapping on every screen, hidden notes staying hidden).
 - **Test status for v2.7.0** (2026-11-27): 77/77 unit tests. Full end-to-end run 109/110; the one failure (`NewNoteHotkey_WhileNotesAreHidden`, a real Win+Alt+N press) passed alone and in two back-to-back runs of all hotkey tests: the usual timing / focus interference while the PC is in use (keys typed during a run land in test notes). Run the end-to-end tests when nobody is typing.
 - The four new themes were built without a pick board; fonts, creatures, paper blue and seal style are easy to change. Next: the Deep Sea creatures reworked and more animations, each starting from a pick board.
-- **README pictures** (done for 2.7.0): `--render <folder> readme` draws `themes.png` (all ten themes with their own content, rows of 3 - 4 - 3 on the teal backdrop of the first picture) and `sea-creatures.png` (like `constellations.png`); copy both into `docs/images`. `themed-menus.png` still shows the first six themes' menus.
-- **Version**: 2.7.0 in the csproj. Pushing the `v2.7.0` tag publishes the release and every installed copy updates itself.
+- **README pictures** (done for 2.7.0): `--render <folder> readme` draws `themes.png` (all ten themes with their own content, rows of 3 - 4 - 3 on the teal backdrop of the first picture) and `sea-creatures.png` (like `constellations.png`); copy both into `docs/images`. `themed-menus.png` (2026-12-21) is put together from the renderer's `picker` and `menu` pictures.
+- **Version**: 2.8.0 in the csproj, in three places (`Version`, `AssemblyVersion`, `FileVersion`; the updater compares the second, and a unit test checks that they agree). Pushing a `v2.8.0` tag publishes the release and every installed copy updates itself.
 - **Click through before a release** (what the end-to-end tests don't cover): tray menu opens at the cursor and closes on an outside click or Escape; three-dot and right-click menus in every skin; changing fonts in Settings and saving; switching skins on an open note; resizing shaped skins; Win+D with Desktop Stuck notes.
 - Variable fonts are not usable in WPF: only static TTFs work as skin fonts.
 
@@ -547,3 +548,26 @@ Skins change the whole look of a note (silhouette, surface, fonts, icon colours)
 - **Tray menu leak (`Core/Native/TrayManager.cs`)**: every right-click and state change built a new `ContextMenuStrip` and two fonts without disposing the old ones. Because the rebuild ran *after* WinForms had already opened the old menu, it was also wasted work. There's now one menu that repopulates itself in `Opening`, so it's always current.
 - A stray UI exception no longer crashes the app (`DispatcherUnhandledException` is logged and marked handled), so unsaved notes survive it.
 - `startup.log` (appended on every launch) is reset once it exceeds 512 KB and now includes the date.
+
+### Version 2.8.0 - Code Review, Theme Picker & Settings Redesign (2026-12-21)
+97 unit tests (was 77) and three new end-to-end tests with the real mouse; pictures checked in English and German.
+
+- **Theme picker** (`UI/Windows/StickyNoteWindow.Picker.cs`, was in the main file): every theme is a tile with a small picture of a note in the current colour, eight colour dots, and a rainbow dot that unfolds the field for a colour of your own. Everything shows on the note at once, so there is no Apply button, and the picker stays open to compare. Built when first opened.
+  - `UI/Controls/ThemePickerParts.cs` (`ThemeTile`, `ColorDot`) is shared with Settings; `UI/Skins/SkinThumbnail.cs` paints the pictures with the real painters, one after the other in idle time.
+- **Settings**: rewritten as six pages of cards (General, Appearance, Shortcuts, Spelling & typing, Trash, Memory) in plain words; the same tiles and dots as in the picker, with the preview always in view. Emptying the trash asks first.
+- **Language question at first start**: two buttons in both languages, and only when Windows runs in a language SmartNotes has (it offered "Switch to French" and then stayed English).
+- **Fonts in themed menus**: `pack://application:,,,/Assets/Fonts/#Name` written in a resource dictionary loads nothing, without an error, so all menus and dialogs showed Georgia, Consolas or Segoe UI. The form that works is `/SmartNotes;component/Assets/Fonts/#Name`.
+  - Most bundled fonts have no bold, and WPF then smears the letters to fake one. `MenuHeaderFontWeight` / `MenuStrongFontWeight` name a weight each theme's fonts really have. Two unit tests watch over both.
+- **Data safety**
+  - Files are flushed to the disk before they replace the old one (a power cut could leave a file of zeros).
+  - A locked `settings.json` is waited for instead of starting with default settings.
+  - A note restored from the trash keeps its trash copy if saving fails.
+- **Sync**
+  - All file access runs in the background: an unreachable NAS froze every note for seconds, once a minute.
+  - Deletions keep the time they happened, so a later edit on a third PC survives; an unsaved edit here also beats a deletion.
+  - Damaged notes from another PC are repaired and duplicate ids no longer stop the sync.
+- **Updates**: the copy script failed without a word in folders with umlauts or `%` (`C:\Users\Jürgen`). The installed version's script does the copying, so those PCs need the next version installed by hand once.
+- **Windows and screens**: snapping uses the screen the note is on, in pixels (it used the main screen in scaled units); new notes open on the same screen; hidden notes no longer come back when another window takes the focus (invisible to UI Automation, so the test asks Windows with `IsWindowVisible`); a note dragged quickly no longer trails behind the pointer (the start point was measured twice, the second time after the pointer had moved); only one Settings window at a time.
+- **Notes**: Backspace undoes an autocorrection only right after it; "i" becomes "I" only in English; "ill" and "id" are left alone; a right-click keeps the selection; an underscore in a title shows in menus; a busy clipboard is reported instead of silently keeping the old content; closed notes stop their timers.
+- **The export test wrote into the user's folder**: it typed the folder and the name in two steps; the Windows save dialog ignored the first and saved `exported.md` in the last used folder. It now types the whole path and presses Save only when the box shows it.
+- **Test renderer**: `picker` also draws the unfolded colour field, `settingspages` all six pages, `dialogs` the language question. `SMARTNOTES_RENDER_PART=1/3` draws every third picture, `SMARTNOTES_TEST_ROOT` moves the test data folder, so several can run side by side.

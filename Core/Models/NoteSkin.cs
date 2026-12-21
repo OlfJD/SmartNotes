@@ -16,7 +16,8 @@ namespace SmartNotes.Core.Models;
 /// </summary>
 public sealed class SkinFontOption
 {
-    private static readonly Uri FontBaseUri = new("pack://application:,,,/");
+    /// <summary>Where the bundled fonts are. With the assembly's name, so they also load when another program shows a note (the test renderer).</summary>
+    internal static readonly Uri BaseUri = new("pack://application:,,,/SmartNotes;component/");
     private WpfFontFamily? _family;
 
     /// <param name="key">Stable key stored in the settings.</param>
@@ -36,7 +37,7 @@ public sealed class SkinFontOption
     public string DisplayName { get; }
     public FontWeight Weight { get; }
     public double Scale { get; }
-    public WpfFontFamily Family => _family ??= new WpfFontFamily(FontBaseUri, $"./Assets/Fonts/#{FamilyName}, Segoe UI");
+    public WpfFontFamily Family => _family ??= new WpfFontFamily(BaseUri, $"./Assets/Fonts/#{FamilyName}, Segoe UI");
 }
 
 public class NoteSkin
@@ -68,7 +69,7 @@ public class NoteSkin
     public double TitleReserveRight { get; init; } = 0;
 
     public const string DefaultFontStack = "Segoe UI, Segoe UI Variable, sans-serif";
-    private static readonly Uri FontBaseUri = new("pack://application:,,,/");
+    private static readonly Uri FontBaseUri = SkinFontOption.BaseUri;
 
     public string Key { get; init; } = ClassicKey;
     public string LocalizationKey { get; init; } = "Skin_Classic";
@@ -181,6 +182,7 @@ public class NoteSkin
     public NoteColorTheme Tint(NoteColorTheme baseTheme)
     {
         if (Recolor == null) return baseTheme;
+        if (_recolorCache.Count > 64) _recolorCache.Clear(); // custom colours: see NoteColorTheme.FromCustomHex
         return _recolorCache.GetOrAdd(baseTheme.Key, _ => Recolor(baseTheme));
     }
 

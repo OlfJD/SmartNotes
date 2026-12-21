@@ -153,7 +153,7 @@ public static class LogicTests
             Assert.Equal("0 Notizen im Papierkorb", LocalizationService.T("Trash_CountFormat", 0, LocalizationService.PluralSuffix(0)), "empty trash (was 'Notizs')");
             loc.SetLanguage("en");
             Assert.Equal("SmartNotes - 3 sticky notes on desktop", LocalizationService.T("Tray_TooltipCount", 3, LocalizationService.PluralSuffix(3)), "English plural");
-            Assert.Equal("1 Note in Trash", LocalizationService.T("Trash_CountFormat", 1, LocalizationService.PluralSuffix(1)), "English singular");
+            Assert.Equal("1 note in the trash", LocalizationService.T("Trash_CountFormat", 1, LocalizationService.PluralSuffix(1)), "English singular");
         }
         finally
         {
@@ -235,5 +235,79 @@ public static class LogicTests
         Assert.Equal("T (Copy)", clone.Title, "title");
         Assert.Equal("x", clone.Checklist.Single().Text, "checklist copied");
         Assert.True(clone.Checklist[0].Id != note.Checklist[0].Id, "new item ids");
+    }
+
+    [Test]
+    public static void NoteClone_KeepsTheChosenEmblem()
+    {
+        var note = new NoteItem { SkinKey = "Astral" };
+        note.Emblems["Astral"] = "Orion";
+        var clone = note.Clone();
+        Assert.Equal("Orion", clone.Emblems["Astral"], "same constellation");
+        clone.Emblems["Astral"] = "Lyra";
+        Assert.Equal("Orion", note.Emblems["Astral"], "but its own copy");
+    }
+
+    [Test]
+    public static void NoteLabels_FitOnOneMenuLine()
+    {
+        Assert.Equal("Milk Eggs", new NoteItem { Content = " Milk\r\n\r\n  Eggs " }.ShortLabel(28), "line breaks become spaces");
+        Assert.Equal("Shopping…", new NoteItem { Title = "Shopping for the weekend" }.ShortLabel(9), "cut without a space before the dots");
+        Assert.Equal("snake__case", SmartNotes.UI.Controls.AppMenu.Literal("snake_case"), "an underscore stays visible in a menu");
+    }
+
+    [Test]
+    public static void NewNotes_OpenBesideTheNote_OnItsScreen()
+    {
+        var second = new System.Windows.Rect(1920, 0, 1920, 1040); // a second screen right of the main one
+        var beside = ScreenPlacement.Beside(new System.Windows.Rect(2000, 100, 300, 300), second, 14);
+        Assert.Equal(new System.Windows.Point(2314, 100), beside, "to the right, not back on the main screen");
+        Assert.Equal(new System.Windows.Point(3186, 100), ScreenPlacement.Beside(new System.Windows.Rect(3500, 100, 300, 300), second, 14), "to the left at the edge");
+        var full = ScreenPlacement.Beside(new System.Windows.Rect(1920, 0, 1900, 1000), second, 14);
+        Assert.True(full.X >= second.Left && full.Y >= second.Top, "a note as big as the screen: still on it");
+
+        var left = new System.Windows.Rect(-1920, 0, 1920, 1040); // left of the main one: negative coordinates
+        Assert.Equal(new System.Windows.Point(-1460, 140), ScreenPlacement.Cascade(new System.Windows.Point(-1500, 100), new System.Windows.Size(340, 360), left), "a step further on the same screen");
+        Assert.Equal(new System.Windows.Point(-1880, 40), ScreenPlacement.Cascade(new System.Windows.Point(-300, 900), new System.Windows.Size(340, 360), left), "starts over at the edge");
+    }
+
+    [Test]
+    public static void Screens_TheAreaUnderThePoint()
+    {
+        var areas = new[] { Rect(0, 0, 1920, 1040), Rect(1920, 0, 2560, 1400) };
+        Assert.Equal(1920, ScreenPlacement.AreaAt(2500, 300, areas)!.Value.left, "second screen");
+        Assert.Equal(0, ScreenPlacement.AreaAt(-50, 300, areas)!.Value.left, "off every screen: the nearest");
+        Assert.True(ScreenPlacement.AreaAt(0, 0, Array.Empty<Win32Api.RECT>()) == null, "no screen at all");
+    }
+
+    [Test]
+    public static void Updates_CopyScript_WorksInFoldersWithUmlautsAndPercentSigns()
+    {
+        string root = Path.Combine(TestData.UnitDataDir, "Jürgens 100% Größe %TEMP%");
+        string from = Path.Combine(root, "new"), to = Path.Combine(root, "app");
+        Directory.CreateDirectory(from);
+        Directory.CreateDirectory(to);
+        File.WriteAllText(Path.Combine(from, "SmartNotes.txt"), "new version");
+        File.WriteAllText(Path.Combine(to, "SmartNotes.txt"), "old version");
+        string script = Path.Combine(root, "apply_update.bat");
+        File.WriteAllText(script, UpdateService.BuildCopyScript(from, to, pid: 999_999_999, restart: false));
+
+        using var cmd = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe")
+        {
+            Arguments = @"/d /c .\apply_update.bat", WorkingDirectory = root, CreateNoWindow = true, UseShellExecute = false
+        })!;
+        Assert.True(cmd.WaitForExit(20000), "the script ends");
+        Assert.Equal("new version", File.ReadAllText(Path.Combine(to, "SmartNotes.txt")), "copied over the old version");
+    }
+
+    [Test]
+    public static void Version_IsTheSameInAllThreePlaces()
+    {
+        // <Version> names the release, <AssemblyVersion> is what the updater compares: if only the first is raised, every copy updates forever
+        var file = System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(UpdateService).Assembly.Location);
+        string assembly = typeof(UpdateService).Assembly.GetName().Version!.ToString(3);
+        Assert.Equal(file.ProductVersion!.Split('+')[0], assembly, "AssemblyVersion against Version");
+        Assert.Equal($"{file.FileMajorPart}.{file.FileMinorPart}.{file.FileBuildPart}", assembly, "AssemblyVersion against FileVersion");
+        Assert.Equal(assembly, UpdateService.CurrentVersion.ToString(3), "what the updater compares with");
     }
 }

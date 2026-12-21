@@ -25,7 +25,7 @@
 
     <!-- Rows -->
     <SolidColorBrush x:Key="MenuItemTextBrush" Color="#1F1B17" po:Freeze="True"/>
-    <FontFamily x:Key="MenuItemFont">pack://application:,,,/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
+    <FontFamily x:Key="MenuItemFont">/SmartNotes;component/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
     <FontWeight x:Key="MenuItemFontWeight">Medium</FontWeight>
     <sys:Double x:Key="MenuItemFontSize">15</sys:Double>
     <CornerRadius x:Key="MenuItemRadius">2</CornerRadius>
@@ -41,11 +41,13 @@
 
     <!-- Popup text -->
     <SolidColorBrush x:Key="MenuHeaderBrush" Color="#8A8172" po:Freeze="True"/>
-    <FontFamily x:Key="MenuHeaderFont">pack://application:,,,/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
+    <FontFamily x:Key="MenuHeaderFont">/SmartNotes;component/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
     <sys:Double x:Key="MenuHeaderFontSize">13</sys:Double>
+    <FontWeight x:Key="MenuHeaderFontWeight">Medium</FontWeight>
+    <FontWeight x:Key="MenuStrongFontWeight">Medium</FontWeight>
     <SolidColorBrush x:Key="MenuLabelBrush" Color="#1F1B17" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuLabelMutedBrush" Color="#8A8172" po:Freeze="True"/>
-    <FontFamily x:Key="MenuLabelFont">pack://application:,,,/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
+    <FontFamily x:Key="MenuLabelFont">/SmartNotes;component/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
     <sys:Double x:Key="MenuLabelFontSize">14.5</sys:Double>
 
     <!-- Popup controls -->

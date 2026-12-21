@@ -16,7 +16,7 @@ using Rectangle = System.Windows.Shapes.Rectangle;
 namespace SmartNotes.UI.Windows;
 
 /// <summary>
-/// Living themes (on by default; Settings > Note Appearance turns them off): small animations that run only while the
+/// Living themes (on by default; Settings > Appearance turns them off): small animations that run only while the
 /// note is focused or under the mouse, so an idle desktop costs nothing. Every animation has a capped frame rate
 /// (Anim.AtFps): a note is a layered window that WPF repaints whole for each frame.
 ///   Astral: now and then a shooting star crosses the sky.

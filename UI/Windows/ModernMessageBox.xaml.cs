@@ -99,11 +99,12 @@ public partial class ModernMessageBox : Window
         ModernMessageButtons buttons = ModernMessageButtons.OK,
         ModernMessageIcon icon = ModernMessageIcon.Info,
         string? heading = null,
-        Window? owner = null)
+        Window? owner = null,
+        string? primaryLabel = null)
     {
         if (Application.Current != null && !Application.Current.Dispatcher.CheckAccess())
         {
-            return Application.Current.Dispatcher.Invoke(() => Show(message, title, buttons, icon, heading, owner));
+            return Application.Current.Dispatcher.Invoke(() => Show(message, title, buttons, icon, heading, owner, primaryLabel));
         }
 
         var box = new ModernMessageBox();
@@ -126,7 +127,7 @@ public partial class ModernMessageBox : Window
         {
             ModernMessageIcon.Success => "check-check",
             ModernMessageIcon.Update => "sparkles",
-            ModernMessageIcon.Warning => "eye-off",
+            ModernMessageIcon.Warning => "triangle-alert",
             ModernMessageIcon.Error => "x",
             _ => "zap",
         };
@@ -156,6 +157,8 @@ public partial class ModernMessageBox : Window
                 box.BtnSecondary.Visibility = Visibility.Collapsed;
                 break;
         }
+
+        if (primaryLabel != null) box.BtnPrimary.Content = primaryLabel; // what it does ("Delete") says more than "OK"
 
         box.ShowDialog();
         return box.Result;

@@ -243,9 +243,27 @@ public static class UpdateService
         string appDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
         int pid = Environment.ProcessId;
         string scriptPath = Path.Combine(Path.GetDirectoryName(extractPath)!, "apply_update.bat");
-        // Wait (up to ~30 s) for the app to exit on its own so pending note saves are flushed;
-        // only force-kill as a last resort.
-        string script = $@"@echo off
+        File.WriteAllText(scriptPath, BuildCopyScript(extractPath, appDir, pid, restart));
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = scriptPath,
+            UseShellExecute = true,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        });
+    }
+
+    /// <summary>
+    /// The script's text. Wait (up to ~30 s) for the app to exit on its own so pending note saves are flushed; only
+    /// force-kill as a last resort. The file is UTF-8, so the script switches cmd to it (65001) before the first path: read
+    /// in the PC's own code page, a folder like C:\Users\Jürgen was not found, and the app was neither updated nor started again.
+    /// </summary>
+    internal static string BuildCopyScript(string extractPath, string appDir, int pid, bool restart)
+    {
+        extractPath = extractPath.Replace("%", "%%"); // a % in a folder name would be read as a variable
+        appDir = appDir.Replace("%", "%%");
+        return $@"@echo off
+chcp 65001 > nul
 set /a tries=0
 :waitloop
 tasklist /FI ""PID eq {pid}"" 2>nul | find ""{pid}"" >nul
@@ -263,14 +281,6 @@ xcopy /Y /E /I ""{extractPath}\*"" ""{appDir}\"" > nul
 {(restart ? $@"start """" ""{Path.Combine(appDir, "SmartNotes.exe")}""" : "")}
 exit
 ";
-        File.WriteAllText(scriptPath, script);
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = scriptPath,
-            UseShellExecute = true,
-            CreateNoWindow = true,
-            WindowStyle = ProcessWindowStyle.Hidden
-        });
     }
 
     /// <summary>
@@ -385,6 +395,7 @@ exit
     private static async Task DownloadAndApplyUpdateAsync(ReleaseAsset zip)
     {
         if (_busy || _applying) return; // a silent download / restart is already under way
+        _busy = true; // and no silent one may start in the same folder meanwhile
         try
         {
             _stagedDir = null; // the folder is about to be replaced
@@ -411,6 +422,7 @@ exit
         }
         catch (Exception ex)
         {
+            _applying = false; // the app goes on running: later checks must still work
             ModernMessageBox.Show(
                 LocalizationService.T("Update_ErrorApply", ex.Message),
                 LocalizationService.T("Update_DialogTitle"),
@@ -423,6 +435,10 @@ exit
                 FileName = "https://github.com/OlfJD/SmartNotes/releases/latest",
                 UseShellExecute = true
             });
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 

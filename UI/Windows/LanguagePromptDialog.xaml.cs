@@ -6,6 +6,7 @@ using SmartNotes.Core.Native;
 
 namespace SmartNotes.UI.Windows;
 
+/// <summary>Asks once, on a German Windows, whether SmartNotes should be in German. Enter: German, Escape: English.</summary>
 public partial class LanguagePromptDialog : Window
 {
     private readonly CultureInfo _detectedCulture;
@@ -19,11 +20,7 @@ public partial class LanguagePromptDialog : Window
         _detectedCulture = detectedCulture;
         InitializeComponent();
 
-        Loaded += (s, e) =>
-        {
-            WindowBlurHelper.ApplyModernWindowStyles(this);
-            ConfigureDialogContent();
-        };
+        Loaded += (s, e) => WindowBlurHelper.ApplyModernWindowStyles(this);
 
         KeyDown += (s, e) =>
         {
@@ -36,27 +33,6 @@ public partial class LanguagePromptDialog : Window
                 BtnKeepEnglish_Click(this, new RoutedEventArgs());
             }
         };
-    }
-
-    private void ConfigureDialogContent()
-    {
-        string twoLetter = _detectedCulture.TwoLetterISOLanguageName.ToLowerInvariant();
-        string displayName = _detectedCulture.DisplayName;
-
-        if (twoLetter == "de")
-        {
-            TxtHeadline.Text = "Sprache auswählen / Choose Language";
-            TxtMessage.Text = "SmartNotes wurde auf Version 2.1 aktualisiert. Ihre Windows-Systemsprache wurde als Deutsch erkannt. Möchten Sie die Benutzeroberfläche und die Rechtschreibprüfung auf Deutsch umstellen oder bei Englisch (Standard) bleiben?";
-            TxtDetectedLangTitle.Text = $"Deutsch ({_detectedCulture.NativeName})";
-            TxtSwitchButtonLabel.Text = "Auf Deutsch umstellen";
-        }
-        else
-        {
-            TxtHeadline.Text = "Choose Your Preferred Language";
-            TxtMessage.Text = $"SmartNotes detected your Windows system language as {displayName}. SmartNotes defaults to English, but you can choose to switch to your system language right away.";
-            TxtDetectedLangTitle.Text = displayName;
-            TxtSwitchButtonLabel.Text = $"Switch to {displayName}";
-        }
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -83,10 +59,5 @@ public partial class LanguagePromptDialog : Window
         SelectedProofingTag = "en-US";
         DialogResult = false;
         Close();
-    }
-
-    private void CloseBtn_Click(object sender, RoutedEventArgs e)
-    {
-        BtnKeepEnglish_Click(sender, e);
     }
 }

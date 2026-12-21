@@ -511,10 +511,10 @@ public partial class App : Application
             if (_activeNoteWindows.TryGetValue(note.Id, out var win)) win.ApplyRemote(note);
             else _storageService.UpdateNote(note);
         }
-        foreach (var id in plan.Deleted)
+        foreach (var (id, deletedAt) in plan.Deleted)
         {
-            if (_activeNoteWindows.TryGetValue(id, out var win)) win.RemoveBySync();
-            else _storageService.DeleteNote(id);
+            if (_activeNoteWindows.TryGetValue(id, out var win)) win.RemoveBySync(deletedAt);
+            else _storageService.DeleteNote(id, deletedAt: deletedAt);
         }
         if (plan.Added.Count > 0) BringNotesOntoScreens(); // another PC's screens may be laid out differently
         UpdateTrayTooltip();
@@ -582,10 +582,7 @@ public partial class App : Application
     private void FireReminder(StickyNoteWindow win, DateTime now)
     {
         win.FireReminder(now); // shows the note even while all notes are hidden or its program is not in front
-        string title = string.IsNullOrWhiteSpace(win.Note.Title) ? win.Note.SnippetPreview : win.Note.Title;
-        title = string.Join(" ", title.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
-        if (title.Length > 40) title = title.Substring(0, 39) + "…";
-        Toasts.Show(LocalizationService.T("Toast_ReminderTitle"), title, "bell", NoteSkin.Get(win.Note.SkinKey),
+        Toasts.Show(LocalizationService.T("Toast_ReminderTitle"), win.Note.ShortLabel(40), "bell", NoteSkin.Get(win.Note.SkinKey),
             onClick: () => { win.ShowWithoutFocus(); win.Activate(); }, actionLabel: LocalizationService.T("Toast_ShowNote"),
             duration: TimeSpan.FromSeconds(15));
         LogStartup($"Reminder for note {win.Note.Id}.");
@@ -614,9 +611,6 @@ public partial class App : Application
 
         foreach (var note in _storageService.Notes.OrderBy(n => string.IsNullOrWhiteSpace(n.Title) ? 1 : 0).ThenBy(n => n.Title, StringComparer.CurrentCultureIgnoreCase))
         {
-            string label = string.IsNullOrWhiteSpace(note.Title) ? note.SnippetPreview : note.Title;
-            label = string.Join(" ", label.Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
-            if (label.Length > 36) label = label.Substring(0, 35).TrimEnd() + "…";
             string icon = note.ViewMode switch
             {
                 NoteViewMode.Checklist => "list-todo",
@@ -625,8 +619,9 @@ public partial class App : Application
                 _ => "file-text",
             };
             Guid id = note.Id;
-            var item = UI.Controls.AppMenu.Item(label.Replace("_", "__"), icon, () => ShowNote(id), isChecked: id == current);
-            item.ToolTip = note.SnippetPreview.Length > 200 ? note.SnippetPreview.Substring(0, 200) + "…" : note.SnippetPreview;
+            var item = UI.Controls.AppMenu.Item(UI.Controls.AppMenu.Literal(note.ShortLabel(36)), icon, () => ShowNote(id), isChecked: id == current);
+            string preview = note.SnippetPreview;
+            item.ToolTip = preview.Length > 200 ? preview.Substring(0, 200) + "…" : preview;
             sub.Items.Add(item);
         }
         return sub;
@@ -771,24 +766,19 @@ public partial class App : Application
     {
         ShowNotesIfHidden();
 
-        // Compute smart spawn coordinate on desktop
-        double spawnX = 140;
-        double spawnY = 140;
-
-        if (_activeNoteWindows.Count > 0)
-        {
-            var last = _activeNoteWindows.Values.Last();
-            spawnX = (last.Left + 40) % (SystemParameters.PrimaryScreenWidth - 360);
-            spawnY = (last.Top + 40) % (SystemParameters.PrimaryScreenHeight - 380);
-        }
+        // a step away from the last note, on the screen that one is on
+        var spawn = _activeNoteWindows.Count > 0
+            ? ScreenPlacement.Cascade(new Point(_activeNoteWindows.Values.Last().Left, _activeNoteWindows.Values.Last().Top), new Size(340, 360),
+                _activeNoteWindows.Values.Last().ScreenWorkArea())
+            : new Point(140, 140);
 
         var newNote = new NoteItem
         {
             Id = Guid.NewGuid(),
             Title = "",
             Content = "",
-            X = Math.Max(40, spawnX),
-            Y = Math.Max(40, spawnY),
+            X = spawn.X,
+            Y = spawn.Y,
             ColorKey = _settingsService.Settings.DefaultColorKey,
             SkinKey = _settingsService.Settings.DefaultSkinKey,
             PinMode = _settingsService.Settings.DefaultPinMode,
@@ -966,11 +956,18 @@ public partial class App : Application
     }
 
     private string _syncFolderAtOpen = "";
+    private SettingsDialog? _settingsDialog;
 
     public void OpenSettingsDialog() => OpenSettingsDialog(null);
 
     public void OpenSettingsDialog(Window? owner)
     {
+        if (_settingsDialog != null)
+        {
+            // open already: the tray menu still works while it is, and two dialogs would overwrite each other's changes
+            _settingsDialog.Activate();
+            return;
+        }
         var dlg = new SettingsDialog(_settingsService, _storageService, () =>
         {
             UpdateAppLanguage(_settingsService.Settings.AppLanguage);
@@ -990,7 +987,9 @@ public partial class App : Application
             dlg.Owner = dialogOwner;
         }
 
-        dlg.ShowDialog();
+        _settingsDialog = dlg;
+        try { dlg.ShowDialog(); }
+        finally { _settingsDialog = null; }
     }
 
     private void CheckAndPromptLanguageSelection()
@@ -1005,7 +1004,13 @@ public partial class App : Application
             var sysCulture = System.Globalization.CultureInfo.InstalledUICulture ?? System.Globalization.CultureInfo.CurrentUICulture;
             string sysTwoLetter = sysCulture.TwoLetterISOLanguageName.ToLowerInvariant();
 
-            if (sysTwoLetter != "en")
+            // only a language SmartNotes has; for others there is just the spell-check language to set
+            if (sysTwoLetter != "en" && !LocalizationService.SupportedLanguages.Any(l => l.Code == sysTwoLetter))
+            {
+                var dictionary = TextProofingService.SupportedLanguages.FirstOrDefault(l => l.Code.Equals(sysCulture.Name, StringComparison.OrdinalIgnoreCase));
+                if (dictionary != null) _settingsService.Settings.ProofingLanguage = dictionary.Code;
+            }
+            else if (sysTwoLetter != "en")
             {
                 var promptDlg = new LanguagePromptDialog(sysCulture);
                 promptDlg.ShowDialog();
@@ -1049,9 +1054,7 @@ public partial class App : Application
         {
             ShowNotesIfHidden();
             SpawnStickyNoteWindow(restored, bringToFront: true);
-            string title = string.IsNullOrWhiteSpace(restored.Title) ? restored.SnippetPreview : restored.Title;
-            if (title.Length > 25) title = title.Substring(0, 22) + "...";
-            Toasts.Show("SmartNotes", LocalizationService.T("Balloon_NoteRestored", title), "undo-2", NoteSkin.Get(restored.SkinKey));
+            Toasts.Show("SmartNotes", LocalizationService.T("Balloon_NoteRestored", restored.ShortLabel(28)), "undo-2", NoteSkin.Get(restored.SkinKey));
         }
     }
 

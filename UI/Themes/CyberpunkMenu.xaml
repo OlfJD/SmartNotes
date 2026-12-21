@@ -24,7 +24,7 @@
 
     <!-- Rows -->
     <SolidColorBrush x:Key="MenuItemTextBrush" Color="#DFF8FD" po:Freeze="True"/>
-    <FontFamily x:Key="MenuItemFont">pack://application:,,,/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
+    <FontFamily x:Key="MenuItemFont">/SmartNotes;component/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
     <FontWeight x:Key="MenuItemFontWeight">Normal</FontWeight>
     <sys:Double x:Key="MenuItemFontSize">13.5</sys:Double>
     <CornerRadius x:Key="MenuItemRadius">0</CornerRadius>
@@ -47,11 +47,13 @@
 
     <!-- Popup text -->
     <SolidColorBrush x:Key="MenuHeaderBrush" Color="#F5D000" po:Freeze="True"/>
-    <FontFamily x:Key="MenuHeaderFont">pack://application:,,,/Assets/Fonts/#Orbitron, Segoe UI</FontFamily>
+    <FontFamily x:Key="MenuHeaderFont">/SmartNotes;component/Assets/Fonts/#Orbitron, Segoe UI</FontFamily>
     <sys:Double x:Key="MenuHeaderFontSize">10.5</sys:Double>
+    <FontWeight x:Key="MenuHeaderFontWeight">ExtraBold</FontWeight>
+    <FontWeight x:Key="MenuStrongFontWeight">Normal</FontWeight>
     <SolidColorBrush x:Key="MenuLabelBrush" Color="#DFF8FD" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuLabelMutedBrush" Color="#7FA3AB" po:Freeze="True"/>
-    <FontFamily x:Key="MenuLabelFont">pack://application:,,,/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
+    <FontFamily x:Key="MenuLabelFont">/SmartNotes;component/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
     <sys:Double x:Key="MenuLabelFontSize">13</sys:Double>
 
     <!-- Popup controls -->
@@ -61,7 +63,7 @@
     <SolidColorBrush x:Key="MenuChoiceSelectedBrush" Color="#F5D000" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuChoiceSelectedBgBrush" Color="#F5D000" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuChoiceSelectedTextBrush" Color="#06070A" po:Freeze="True"/>
-    <FontFamily x:Key="MenuChoiceFont">pack://application:,,,/Assets/Fonts/#Orbitron, Segoe UI</FontFamily>
+    <FontFamily x:Key="MenuChoiceFont">/SmartNotes;component/Assets/Fonts/#Orbitron, Segoe UI</FontFamily>
     <CornerRadius x:Key="MenuChoiceRadius">0</CornerRadius>
     <sys:Double x:Key="MenuChoiceCut">6</sys:Double>
     <SolidColorBrush x:Key="MenuSliderTrackBrush" Color="#2A2A1A" po:Freeze="True"/>

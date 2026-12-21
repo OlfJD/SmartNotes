@@ -203,11 +203,8 @@ public class TrayManager : IDisposable
                 string timeLeft = remaining.TotalHours >= 1
                     ? LocalizationService.T("Tray_TimeLeftHours", (int)remaining.TotalHours)
                     : LocalizationService.T("Tray_TimeLeftMinutes", (int)Math.Max(1, remaining.TotalMinutes));
-                string title = string.IsNullOrWhiteSpace(note.Title) ? note.SnippetPreview : note.Title;
-                if (title.Length > 24) title = title.Substring(0, 22) + "...";
-
                 Guid id = note.Id;
-                trash.Items.Add(AppMenu.Item(LocalizationService.T("Tray_RestoreNote", title, timeLeft), "undo-2", Later(() => _onRestoreNote(id))));
+                trash.Items.Add(AppMenu.Item(AppMenu.Literal(LocalizationService.T("Tray_RestoreNote", note.ShortLabel(28), timeLeft)), "undo-2", Later(() => _onRestoreNote(id))));
             }
 
             trash.Items.Add(AppMenu.Separator());

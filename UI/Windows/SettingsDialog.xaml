@@ -7,7 +7,7 @@
         xmlns:skins="clr-namespace:SmartNotes.UI.Skins"
         mc:Ignorable="d"
         Title="SmartNotes Settings"
-        Height="600" Width="800"
+        Height="660" Width="840"
         WindowStartupLocation="CenterOwner"
         Background="Transparent"
         WindowStyle="None"
@@ -20,828 +20,460 @@
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType">
 
-    <!-- Outer Clean 5px Vector Border Frame matching Sticky Note Aesthetic -->
-    <Border CornerRadius="{StaticResource RadiusPanel}" Background="{StaticResource BgDarkBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" SnapsToDevicePixels="True">
-        <Grid SnapsToDevicePixels="True" UseLayoutRounding="True">
-            <Grid.RowDefinitions>
-                <!-- 1. Header Bar -->
-                <RowDefinition Height="56"/>
-                <!-- 2. Main Body (Sidebar Navigation + Content View) -->
-                <RowDefinition Height="*"/>
-                <!-- 3. Bottom Action Footer -->
-                <RowDefinition Height="62"/>
-            </Grid.RowDefinitions>
+    <!-- All texts are set in code (ApplyLocalization). A page is a column of cards; a card holds rows: what it is on the
+         left, its control on the right, a thin line between them. -->
+    <Window.Resources>
+        <Style x:Key="Page" TargetType="ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource CardBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource HoverBgBrush}"/>
+            <Setter Property="BorderThickness" Value="{StaticResource StrokeThin}"/>
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusPanel}"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="Row" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,13"/>
+        </Style>
+        <Style x:Key="RowStack" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,13"/>
+        </Style>
+        <Style x:Key="RowLine" TargetType="Border">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Background" Value="{StaticResource HoverBgBrush}"/>
+        </Style>
+        <Style x:Key="RowTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeLabel}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="RowDesc" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
+        </Style>
+        <!-- -8: the switch keeps room for a label on its right, which rows don't use -->
+        <Style x:Key="RowSwitch" TargetType="CheckBox" BasedOn="{StaticResource ModernSwitch}">
+            <Setter Property="Margin" Value="20,0,-8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="RowCombo" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Width" Value="210"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Margin" Value="20,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
 
-            <!-- 1. TOP HEADER BAR -->
-            <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" CornerRadius="9,9,0,0" SnapsToDevicePixels="True" MouseLeftButtonDown="Header_MouseLeftButtonDown">
-                <Grid Margin="18,0,14,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+    <Border CornerRadius="{StaticResource RadiusPanel}" Background="{StaticResource BgDarkBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="204"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-                    <!-- Title & Badge -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="{StaticResource ControlBgBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="7" Margin="0,0,12,0" SnapsToDevicePixels="True">
-                            <controls:LucideIcon IconKey="settings" Size="18" StrokeThickness="2.2" Foreground="{StaticResource AccentBrush}"/>
-                        </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock x:Name="TxtSettingsHeaderTitle" Text="Settings &amp; Preferences" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                <Border Background="#1E273C" BorderBrush="#303E5C" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center" SnapsToDevicePixels="True">
-                                    <TextBlock x:Name="TxtSettingsHeaderBadge" Text="SmartNotes V2.1" FontSize="{StaticResource FontSizeCaption}" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
-                                </Border>
-                            </StackPanel>
-                            <TextBlock x:Name="TxtSettingsHeaderSubtitle" Text="Customize desktop behavior, themes, typing proofing, and performance" FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" Margin="0,2,0,0"/>
-                        </StackPanel>
+            <!-- Left: the pages -->
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="9,0,0,9" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <DockPanel Margin="12,0,12,16">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="64" Margin="12,0,0,0">
+                        <controls:LucideIcon IconKey="settings" Size="18" StrokeThickness="2.2" Foreground="{StaticResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtSettingsHeaderTitle" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
-
-                    <!-- Close Window Button -->
-                    <Button x:Name="BtnCloseHeader" Grid.Column="1" Style="{StaticResource IconButton}" Width="32" Height="32" Click="CloseBtn_Click" ToolTip="Close settings">
-                        <controls:LucideIcon IconKey="x" Size="16" StrokeThickness="2.4" Foreground="{StaticResource TextSecondaryBrush}"/>
-                    </Button>
-                </Grid>
-            </Border>
-
-            <!-- 2. MAIN BODY: SIDEBAR + CONTENT AREA -->
-            <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <!-- Left: Navigation Rail (Width 220) -->
-                    <ColumnDefinition Width="220"/>
-                    <!-- Right: Active Section Content (Width *) -->
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- LEFT SIDEBAR NAVIGATION RAIL -->
-                <Border Grid.Column="0" Background="#0F131D" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0" SnapsToDevicePixels="True">
-                    <Grid Margin="12,16,12,16">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <TextBlock x:Name="TxtSidebarPreferences" Grid.Row="0" Text="PREFERENCES" FontSize="{StaticResource FontSizeCaption}" FontWeight="Bold" Foreground="#64748B" Margin="12,0,0,10"/>
-
-                        <!-- Category Navigation Items -->
-                        <StackPanel Grid.Row="1">
-                            <!-- Nav 1: Desktop & System -->
-                            <RadioButton x:Name="NavGeneral" Style="{StaticResource SettingsNavRadio}" IsChecked="True" Checked="NavRadio_Checked" Tag="General">
+                    <TextBlock x:Name="TxtSettingsHeaderBadge" DockPanel.Dock="Bottom" FontSize="{StaticResource FontSizeCaption}" Foreground="{StaticResource TextMutedBrush}" Margin="12,0,0,0"/>
+                    <StackPanel>
+                            <RadioButton x:Name="NavGeneral" Style="{StaticResource SettingsNavRadio}" Checked="NavRadio_Checked" Tag="General" IsChecked="True">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="monitor" Size="16" StrokeThickness="2.4" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtNavGeneral" Text="Desktop &amp; System" VerticalAlignment="Center"/>
+                                    <controls:LucideIcon IconKey="monitor" Size="16" StrokeThickness="2.2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtNavGeneral" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
-
-                            <!-- Nav 2: Note Appearance -->
                             <RadioButton x:Name="NavAppearance" Style="{StaticResource SettingsNavRadio}" Checked="NavRadio_Checked" Tag="Appearance">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="palette" Size="16" StrokeThickness="2.4" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtNavAppearance" Text="Note Appearance" VerticalAlignment="Center"/>
+                                    <controls:LucideIcon IconKey="palette" Size="16" StrokeThickness="2.2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtNavAppearance" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
-
-                            <!-- Nav 3: Global Hotkeys -->
                             <RadioButton x:Name="NavHotkeys" Style="{StaticResource SettingsNavRadio}" Checked="NavRadio_Checked" Tag="Hotkeys">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="keyboard" Size="16" StrokeThickness="2.4" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtNavHotkeys" Text="Global Hotkeys" VerticalAlignment="Center"/>
+                                    <controls:LucideIcon IconKey="keyboard" Size="16" StrokeThickness="2.2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtNavHotkeys" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
-
-                            <!-- Nav 4: Text Proofing & Autocorrect -->
                             <RadioButton x:Name="NavProofing" Style="{StaticResource SettingsNavRadio}" Checked="NavRadio_Checked" Tag="Proofing">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="globe" Size="16" StrokeThickness="2.0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtNavProofing" Text="Text Proofing" VerticalAlignment="Center"/>
+                                    <controls:LucideIcon IconKey="spell-check" Size="16" StrokeThickness="2.2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtNavProofing" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
-
-                            <!-- Nav 5: Trash & 48h Recovery -->
                             <RadioButton x:Name="NavTrash" Style="{StaticResource SettingsNavRadio}" Checked="NavRadio_Checked" Tag="Trash">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="trash-2" Size="16" StrokeThickness="2.4" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtNavTrash" Text="Trash &amp; Recovery" VerticalAlignment="Center"/>
+                                    <controls:LucideIcon IconKey="trash-2" Size="16" StrokeThickness="2.2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtNavTrash" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
-
-                            <!-- Nav 6: Memory & Performance -->
                             <RadioButton x:Name="NavPerformance" Style="{StaticResource SettingsNavRadio}" Checked="NavRadio_Checked" Tag="Performance">
                                 <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="cpu" Size="16" StrokeThickness="2.4" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtNavPerformance" Text="Memory &amp; Perf" VerticalAlignment="Center"/>
+                                    <controls:LucideIcon IconKey="cpu" Size="16" StrokeThickness="2.2" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtNavPerformance" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </RadioButton>
-                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
 
-                        <!-- Bottom System Info -->
-                        <Border Grid.Row="2" Background="#141926" BorderBrush="#222D42" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,8">
-                            <StackPanel>
-                                <TextBlock x:Name="TxtEngineTitle" Text="SmartNotes Engine" FontSize="{StaticResource FontSizeCaption}" FontWeight="Bold" Foreground="#8898B4"/>
-                                <TextBlock x:Name="TxtEngineInfo" Text=".NET 10.0 • High-DPI Ready" FontSize="{StaticResource FontSizeCaption}" Foreground="#5A6B8A" Margin="0,2,0,0"/>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
+            <!-- Right: the page -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="64"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="64"/>
+                </Grid.RowDefinitions>
+
+                <Border Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                    <DockPanel Margin="24,0,16,0">
+                        <Button x:Name="BtnCloseHeader" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="32" Height="32" Click="CloseBtn_Click">
+                            <controls:LucideIcon IconKey="x" Size="16" StrokeThickness="2.4" Foreground="{StaticResource TextSecondaryBrush}"/>
+                        </Button>
+                        <TextBlock x:Name="TxtPageTitle" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                    </DockPanel>
                 </Border>
 
-                <!-- RIGHT CONTENT PANELS -->
-                <Grid Grid.Column="1" Margin="22,16,22,16">
-
-                    <!-- ==================================================== -->
-                    <!-- SECTION 1: DESKTOP & SYSTEM                          -->
-                    <!-- ==================================================== -->
-                    <ScrollViewer x:Name="PanelGeneral" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Visible">
-                        <StackPanel Margin="0,0,6,0">
-                            <!-- Section Title -->
-                            <StackPanel Margin="0,0,0,16">
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="monitor" Size="18" StrokeThickness="2.6" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtSection1Title" Text="Desktop &amp; System" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <TextBlock x:Name="TxtSection1Subtitle" Text="Control how sticky notes run in the background and interact with your wallpaper." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            </StackPanel>
-
-                            <!-- Card 0: Application UI Language -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="200"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock x:Name="TxtAppLangTitle" Text="Application UI Language" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock x:Name="TxtAppLangDesc" Text="Select your preferred display language for the SmartNotes interface." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                    </StackPanel>
-                                    <ComboBox x:Name="CmbAppLanguage" Grid.Column="1" Height="36" VerticalAlignment="Center" SelectionChanged="CmbAppLanguage_SelectionChanged"/>
-                                </Grid>
-                            </Border>
-
-                            <!-- Card 1: Windows Startup -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock x:Name="TxtStartupTitle" Text="Launch with Windows Startup" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock x:Name="TxtStartupDesc" Text="Automatically start SmartNotes and restore your pinned sticky notes on system boot." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                    </StackPanel>
-                                    <CheckBox x:Name="ChkStartup" Grid.Column="1" Style="{StaticResource ModernSwitch}" VerticalAlignment="Center"/>
-                                </Grid>
-                            </Border>
-
-                            <!-- Card 2: Desktop Sticking -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock x:Name="TxtDesktopStuckTitle" Text="Desktop Sticking (Fixed to Wallpaper)" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock x:Name="TxtDesktopStuckDesc" Text="Pin notes directly onto your desktop wallpaper underneath open applications and full-screen games." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                    </StackPanel>
-                                    <CheckBox x:Name="ChkDesktopStuck" Grid.Column="1" Style="{StaticResource ModernSwitch}" IsChecked="True" VerticalAlignment="Center"/>
-                                </Grid>
-                            </Border>
-
-                            <!-- Sync folder: the same notes on several PCs through a folder the user already syncs -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
+                <Grid Grid.Row="1" Margin="24,0,12,0">
+                        <ScrollViewer x:Name="PanelGeneral" Style="{StaticResource Page}" Visibility="Visible">
+                            <StackPanel Margin="0,0,12,0">
+                            <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock x:Name="TxtSyncTitle" Text="Sync Folder" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                    <TextBlock x:Name="TxtSyncDesc" Text="The same notes on your PCs through a folder you already sync (OneDrive, Dropbox, a NAS). No account: each PC writes its own file there." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,10"/>
-                                    <Grid>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <ComboBox x:Name="CmbAppLanguage" DockPanel.Dock="Right" Style="{StaticResource RowCombo}" AutomationProperties.LabeledBy="{Binding ElementName=TxtAppLangTitle}" SelectionChanged="CmbAppLanguage_SelectionChanged"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtAppLangTitle" Style="{StaticResource RowTitle}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkStartup" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtStartupTitle}"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtStartupTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtStartupDesc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkDesktopStuck" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtDesktopStuckTitle}" IsChecked="True"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtDesktopStuckTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtDesktopStuckDesc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkUnfocusedTransparency" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtTransparencyTitle}" IsChecked="True" Click="ChkUnfocusedTransparency_Click"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtTransparencyTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtTransparencyDesc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Grid x:Name="PnlUnfocusedOpacitySlider" Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="48"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="TxtUnfocusedOpacityTitle" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    <Slider x:Name="SliderUnfocusedOpacity" Grid.Column="1" Minimum="15" Maximum="90" Value="55" SmallChange="5" LargeChange="10" Margin="16,0,0,0" VerticalAlignment="Center" AutomationProperties.LabeledBy="{Binding ElementName=TxtUnfocusedOpacityTitle}" ValueChanged="SliderUnfocusedOpacity_ValueChanged"/>
+                                    <TextBlock x:Name="TxtUnfocusedOpacityPercent" Grid.Column="2" Text="55%" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                </Grid>
+                                </StackPanel>
+                            </Border>
+                            <!-- The same notes on several PCs through a folder the user already syncs -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                <StackPanel Style="{StaticResource RowStack}">
+                                    <TextBlock x:Name="TxtSyncTitle" Style="{StaticResource RowTitle}"/>
+                                    <TextBlock x:Name="TxtSyncDesc" Style="{StaticResource RowDesc}"/>
+                                    <Grid Margin="0,12,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
-                                            <TextBlock x:Name="TxtSyncPath" Text="Off" FontSize="{StaticResource FontSizeBody}" Foreground="#CBD5E1" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock x:Name="TxtSyncStatus" Text="" FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock x:Name="TxtSyncPath" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="TxtSyncStatus" Style="{StaticResource RowDesc}"/>
                                         </StackPanel>
-                                        <Button x:Name="BtnChooseSyncFolder" Grid.Column="1" Style="{StaticResource GlowButton}" Padding="12,8" Margin="0,0,6,0" Click="BtnChooseSyncFolder_Click">
+                                        <Button x:Name="BtnChooseSyncFolder" Style="{StaticResource GlowButton}" Padding="12,7" Click="BtnChooseSyncFolder_Click" Grid.Column="1" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
-                                                <controls:LucideIcon IconKey="folder" Size="15" StrokeThickness="2.4" Foreground="{StaticResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                <TextBlock x:Name="TxtChooseSyncFolder" Text="Choose Folder…" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <controls:LucideIcon IconKey="folder" Size="15" StrokeThickness="2.2" Foreground="{StaticResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtChooseSyncFolder" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button x:Name="BtnSyncOff" Grid.Column="2" Style="{StaticResource GlowButton}" Padding="12,8" Click="BtnSyncOff_Click">
-                                            <TextBlock x:Name="TxtSyncOff" Text="Turn Off" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button x:Name="BtnSyncOff" Grid.Column="2" Style="{StaticResource GlowButton}" Padding="12,7" Margin="8,0,0,0" VerticalAlignment="Center" Click="BtnSyncOff_Click">
+                                            <TextBlock x:Name="TxtSyncOff" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
                                         </Button>
                                     </Grid>
                                 </StackPanel>
-                            </Border>
-
-                            <!-- Card 3: Unfocused Transparency & Inactivity Opacity Slider -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14">
-                                <StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtTransparencyTitle" Text="Transparent When Unfocused" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtTransparencyDesc" Text="Automatically reduce note opacity when you are working inside other applications." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <CheckBox x:Name="ChkUnfocusedTransparency" Grid.Column="1" Style="{StaticResource ModernSwitch}" IsChecked="True" VerticalAlignment="Center" Click="ChkUnfocusedTransparency_Click"/>
-                                    </Grid>
-
-                                    <!-- Slider Section -->
-                                    <StackPanel x:Name="PnlUnfocusedOpacitySlider" Margin="0,12,0,0">
-                                        <Separator Margin="0,0,0,12"/>
-                                        <Grid Margin="0,0,0,8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                <TextBlock x:Name="TxtUnfocusedOpacityTitle" Text="Unfocused Inactivity Opacity" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="#A8B5CD"/>
-                                                <TextBlock x:Name="TxtUnfocusedOpacityDesc" Text="Opacity level applied when cursor is not hovering over note" FontSize="{StaticResource FontSizeCaption}" Foreground="#64748B"/>
-                                            </StackPanel>
-                                            <Border Grid.Column="1" Background="#1B2538" BorderBrush="#2C3D5E" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,3" VerticalAlignment="Center">
-                                                <TextBlock x:Name="TxtUnfocusedOpacityPercent" Text="55%" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
-                                            </Border>
-                                        </Grid>
-                                        <Slider x:Name="SliderUnfocusedOpacity" Minimum="15" Maximum="90" Value="55" SmallChange="5" LargeChange="10" ValueChanged="SliderUnfocusedOpacity_ValueChanged"/>
-                                    </StackPanel>
                                 </StackPanel>
                             </Border>
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- ==================================================== -->
-                    <!-- SECTION 2: NOTE APPEARANCE & STYLING                 -->
-                    <!-- ==================================================== -->
-                    <ScrollViewer x:Name="PanelAppearance" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                        <StackPanel Margin="0,0,6,0">
-                            <!-- Section Title -->
-                            <StackPanel Margin="0,0,0,16">
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="palette" Size="18" StrokeThickness="2.6" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtSection2Title" Text="Default Note Appearance" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <TextBlock x:Name="TxtSection2Subtitle" Text="Choose default theme palettes, font size, and visual styling for newly created notes." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,4,0,0"/>
                             </StackPanel>
-
-                            <!-- Live Note Preview Card: at the top, so it is in view while the colour and style below are changed -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <TextBlock x:Name="TxtLivePreviewTitle" Text="LIVE PREVIEW" FontSize="{StaticResource FontSizeCaption}" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
-                                    
-                                    <!-- Mini Note Card Demo -->
-                                    <!-- Shaped skins paint their body into PreviewArtHost, the same painter as on a real note -->
-                                    <Grid x:Name="PreviewNoteHost" SizeChanged="PreviewNoteHost_SizeChanged">
+                        </ScrollViewer>
+                        <DockPanel x:Name="PanelAppearance" Visibility="Collapsed">
+                            <!-- The preview stays in view above the choices. Shaped skins paint their body into PreviewArtHost, the same painter as on a real note -->
+                            <Border DockPanel.Dock="Top" Margin="0,0,12,12" Padding="0,10" Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource RadiusPanel}">
+                                <Grid x:Name="PreviewNoteHost" Width="380" HorizontalAlignment="Center" SizeChanged="PreviewNoteHost_SizeChanged">
                                     <skins:DrawingHost x:Name="PreviewArtHost" IsHitTestVisible="False"/>
-                                    <Border x:Name="PreviewNoteCard" CornerRadius="12" Background="#1C1710" BorderBrush="#614418" BorderThickness="3.5" Padding="0">
+                                    <Border x:Name="PreviewNoteCard" VerticalAlignment="Stretch">
                                         <StackPanel x:Name="PreviewNoteStack">
-                                            <!-- Mini Header -->
-                                            <Border x:Name="PreviewNoteHeader" Background="#281E12" BorderBrush="#614418" BorderThickness="0,0,0,2" CornerRadius="9,9,0,0" Padding="12,8">
-                                                <Grid>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <controls:LucideIcon x:Name="PreviewNoteIcon" IconKey="file-text" Size="14" StrokeThickness="2.6" Foreground="#F59E0B" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                        <TextBlock x:Name="PreviewNoteTitle" Text="Quick Ideas &amp; Tasks" FontSize="13.5" FontWeight="Bold" Foreground="#FFFBEB" VerticalAlignment="Center"/>
-                                                    </StackPanel>
-                                                    <TextBlock x:Name="TxtPreviewPinned" Text="📌 Pinned" FontSize="11" Foreground="#A8B5CD" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                                </Grid>
+                                            <Border x:Name="PreviewNoteHeader" Padding="12,8">
+                                                <DockPanel>
+                                                    <controls:LucideIcon x:Name="PreviewNoteIcon" IconKey="file-text" Size="14" StrokeThickness="2.6" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                    <controls:LucideIcon x:Name="PreviewPinIcon" DockPanel.Dock="Right" IconKey="pin" Size="14" StrokeThickness="2.2" VerticalAlignment="Center"/>
+                                                    <TextBlock x:Name="PreviewNoteTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
                                             </Border>
-                                            <!-- Mini Body -->
-                                            <Border Padding="14,10">
-                                                <TextBlock x:Name="PreviewNoteBody" Text="SmartNotes is modern, lightning-fast, and stays right where you need it." FontSize="14" Foreground="#FFFBEB" TextWrapping="Wrap"/>
-                                            </Border>
+                                            <TextBlock x:Name="PreviewNoteBody" Margin="14,10" TextWrapping="Wrap"/>
                                         </StackPanel>
                                     </Border>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Theme Color Selector Card -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <Grid Margin="0,0,0,12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="180"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtDefaultColorTitle" Text="Default Theme Color" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtDefaultColorDesc" Text="Primary neon accent and card tint for new sticky notes." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <ComboBox x:Name="CmbDefaultColor" Grid.Column="1" Height="36" SelectionChanged="CmbDefaultColor_SelectionChanged"/>
-                                    </Grid>
-
-                                    <!-- Default Note Style (skin) -->
-                                    <Grid Margin="0,0,0,12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="180"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtDefaultSkinTitle" Text="Default Note Style" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtDefaultSkinDesc" Text="Shape, typeface and ornaments for new sticky notes." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <ComboBox x:Name="CmbDefaultSkin" Grid.Column="1" Height="36" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="CmbDefaultColor_SelectionChanged"/>
-                                    </Grid>
-
-                                    <!-- Per-skin title / text fonts (rows are built in code from NoteSkin.All) -->
-                                    <StackPanel Margin="0,0,0,12">
-                                        <TextBlock x:Name="TxtSkinFontsTitle" Text="Skin Fonts" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock x:Name="TxtSkinFontsDesc" Text="Title and text typeface for each note style. Applies to all notes using that style." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        <StackPanel x:Name="SkinFontRowsPanel" Margin="0,10,0,0"/>
-                                    </StackPanel>
-
-                                    <Separator Margin="0,0,0,12"/>
-
-                                    <!-- Quick Visual Swatches Grid -->
-                                    <TextBlock x:Name="TxtQuickSwatchesTitle" Text="Quick Preset Swatches (Click to Select)" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="#A8B5CD" Margin="0,0,0,8"/>
-                                    <UniformGrid Columns="4" Margin="0,0,0,4">
-                                        <!-- Amber -->
-                                        <Button Style="{StaticResource GlowButton}" Padding="8,6" Margin="3" Tag="Amber" Click="ThemeSwatchBtn_Click" HorizontalContentAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border Width="16" Height="16" CornerRadius="{StaticResource RadiusControl}" Background="#F59E0B" BorderBrush="#FDE68A" BorderThickness="1" Margin="0,0,8,0"/>
-                                                <TextBlock Text="Amber" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <!-- Emerald -->
-                                        <Button Style="{StaticResource GlowButton}" Padding="8,6" Margin="3" Tag="Emerald" Click="ThemeSwatchBtn_Click" HorizontalContentAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border Width="16" Height="16" CornerRadius="{StaticResource RadiusControl}" Background="#10B981" BorderBrush="#A7F3D0" BorderThickness="1" Margin="0,0,8,0"/>
-                                                <TextBlock Text="Emerald" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <!-- Violet -->
-                                        <Button Style="{StaticResource GlowButton}" Padding="8,6" Margin="3" Tag="Violet" Click="ThemeSwatchBtn_Click" HorizontalContentAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border Width="16" Height="16" CornerRadius="{StaticResource RadiusControl}" Background="#8B5CF6" BorderBrush="#DDD6FE" BorderThickness="1" Margin="0,0,8,0"/>
-                                                <TextBlock Text="Violet" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <!-- Cyan -->
-                                        <Button Style="{StaticResource GlowButton}" Padding="8,6" Margin="3" Tag="Cyan" Click="ThemeSwatchBtn_Click" HorizontalContentAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border Width="16" Height="16" CornerRadius="{StaticResource RadiusControl}" Background="#06B6D4" BorderBrush="#A5F3FC" BorderThickness="1" Margin="0,0,8,0"/>
-                                                <TextBlock Text="Cyan" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <!-- Rose -->
-                                        <Button Style="{StaticResource GlowButton}" Padding="8,6" Margin="3" Tag="Rose" Click="ThemeSwatchBtn_Click" HorizontalContentAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border Width="16" Height="16" CornerRadius="{StaticResource RadiusControl}" Background="#F43F5E" BorderBrush="#FECDD3" BorderThickness="1" Margin="0,0,8,0"/>
-                                                <TextBlock Text="Rose" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <!-- Obsidian -->
-                                        <Button Style="{StaticResource GlowButton}" Padding="8,6" Margin="3" Tag="Obsidian" Click="ThemeSwatchBtn_Click" HorizontalContentAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border Width="16" Height="16" CornerRadius="{StaticResource RadiusControl}" Background="#3B82F6" BorderBrush="#93C5FD" BorderThickness="1" Margin="0,0,8,0"/>
-                                                <TextBlock Text="Obsidian" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <!-- Gold -->
-                                        <Button Style="{StaticResource GlowButton}" Padding="8,6" Margin="3" Tag="Gold" Click="ThemeSwatchBtn_Click" HorizontalContentAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border Width="16" Height="16" CornerRadius="{StaticResource RadiusControl}" Background="#EAB308" BorderBrush="#FEF08A" BorderThickness="1" Margin="0,0,8,0"/>
-                                                <TextBlock Text="Gold" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                        <!-- Mint -->
-                                        <Button Style="{StaticResource GlowButton}" Padding="8,6" Margin="3" Tag="Mint" Click="ThemeSwatchBtn_Click" HorizontalContentAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Border Width="16" Height="16" CornerRadius="{StaticResource RadiusControl}" Background="#14B8A6" BorderBrush="#99F6E4" BorderThickness="1" Margin="0,0,8,0"/>
-                                                <TextBlock Text="Mint" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                    </UniformGrid>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Default Font Size Card -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="180"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock x:Name="TxtDefaultFontSizeTitle" Text="Default Font Size" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock x:Name="TxtDefaultFontSizeDesc" Text="Default text scaling for note content, checklists, and copy rows." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                    </StackPanel>
-                                    <ComboBox x:Name="CmbDefaultFontSize" Grid.Column="1" Height="36" SelectionChanged="CmbDefaultFontSize_SelectionChanged"/>
                                 </Grid>
                             </Border>
-
-                            <!-- Living Themes Card -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock x:Name="TxtLivingThemesTitle" Text="Living Themes" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock x:Name="TxtLivingThemesDesc" Text="Small animations while a note is focused or under the mouse." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            <ScrollViewer Style="{StaticResource Page}">
+                            <StackPanel Margin="0,0,12,0">
+                            <!-- The same tiles and dots as in a note's theme picker (UI/Controls/ThemePickerParts.cs) -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                <StackPanel Style="{StaticResource RowStack}">
+                                    <TextBlock x:Name="TxtDefaultSkinTitle" Style="{StaticResource RowTitle}"/>
+                                    <TextBlock x:Name="TxtDefaultSkinDesc" Style="{StaticResource RowDesc}"/>
+                                    <UniformGrid x:Name="DefaultThemeTiles" Columns="5" Margin="0,12,0,0"/>
+                                </StackPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel x:Name="DefaultColorRow" Style="{StaticResource Row}">
+                                    <UniformGrid x:Name="DefaultColorDots" DockPanel.Dock="Right" Rows="1" Width="328" Margin="0,-4,-4,-4"/>
+                                    <TextBlock x:Name="TxtDefaultColorTitle" Style="{StaticResource RowTitle}"/>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <ComboBox x:Name="CmbDefaultFontSize" DockPanel.Dock="Right" Style="{StaticResource RowCombo}" AutomationProperties.LabeledBy="{Binding ElementName=TxtDefaultFontSizeTitle}" SelectionChanged="CmbDefaultFontSize_SelectionChanged"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtDefaultFontSizeTitle" Style="{StaticResource RowTitle}"/>
                                     </StackPanel>
-                                    <CheckBox x:Name="ChkLivingThemes" Grid.Column="1" Style="{StaticResource ModernSwitch}" VerticalAlignment="Center"/>
-                                </Grid>
-                            </Border>
-
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- ==================================================== -->
-                    <!-- SECTION 3: GLOBAL HOTKEYS & SHORTCUTS                -->
-                    <!-- ==================================================== -->
-                    <ScrollViewer x:Name="PanelHotkeys" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                        <StackPanel Margin="0,0,6,0">
-                            <!-- Section Title -->
-                            <StackPanel Margin="0,0,0,16">
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="keyboard" Size="18" StrokeThickness="2.6" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtSection3Title" Text="Global System Hotkeys" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                </DockPanel>
                                 </StackPanel>
-                                <TextBlock x:Name="TxtSection3Subtitle" Text="Quickly create notes, search notes, or toggle desktop visibility anywhere in Windows." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            </StackPanel>
-
-                            <!-- Enable Hotkeys Toggle -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,12">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock x:Name="TxtHotkeysToggleTitle" Text="Enable Global System Hotkeys" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock x:Name="TxtHotkeysToggleDesc" Text="Listen for keyboard shortcuts across any active Windows application." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkLivingThemes" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtLivingThemesTitle}"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtLivingThemesTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtLivingThemesDesc" Style="{StaticResource RowDesc}"/>
                                     </StackPanel>
-                                    <CheckBox x:Name="ChkHotkeys" Grid.Column="1" Style="{StaticResource ModernSwitch}" IsChecked="True" VerticalAlignment="Center"/>
-                                </Grid>
+                                </DockPanel>
+                                </StackPanel>
                             </Border>
-
-                            <!-- Hotkey Reference Table Card -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14">
+                            <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock x:Name="TxtActiveShortcutsTitle" Text="ACTIVE KEYBOARD SHORTCUTS" FontSize="{StaticResource FontSizeCaption}" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,12"/>
-
-                                    <!-- Shortcut 1 -->
-                                    <Border Background="#101522" BorderBrush="#202A3D" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="12,10" Margin="0,0,0,8">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                <TextBlock x:Name="TxtShortcut1Title" Text="Create New Sticky Note" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                                <TextBlock x:Name="TxtShortcut1Desc" Text="Instantly spawns a new note at your cursor location" FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" Margin="0,2,0,0"/>
-                                            </StackPanel>
-                                            <Border Grid.Column="1" Background="#1E273C" BorderBrush="#3B4C6F" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,5" VerticalAlignment="Center">
-                                                <TextBlock x:Name="TxtKeyNewNote" Text="Win + Alt + N" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="#93C5FD"/>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-
-                                    <!-- Shortcut 2 -->
-                                    <Border Background="#101522" BorderBrush="#202A3D" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="12,10" Margin="0,0,0,8">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                <TextBlock x:Name="TxtShortcutFrontTitle" Text="Bring All Notes to the Front" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                                <TextBlock x:Name="TxtShortcutFrontDesc" Text="Shows every note above your open windows" FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                            </StackPanel>
-                                            <Border Grid.Column="1" Background="#1E273C" BorderBrush="#3B4C6F" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,5" VerticalAlignment="Center">
-                                                <TextBlock x:Name="TxtKeyBringAll" Text="Win + Alt + A" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="#93C5FD"/>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-
-                                    <!-- Shortcut 3 -->
-                                    <Border Background="#101522" BorderBrush="#202A3D" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="12,10">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                <TextBlock x:Name="TxtShortcut3Title" Text="Show / Hide All Desktop Notes" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                                <TextBlock x:Name="TxtShortcut3Desc" Text="Quickly toggle visibility for clean desktop presentations" FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" Margin="0,2,0,0"/>
-                                            </StackPanel>
-                                            <Border Grid.Column="1" Background="#1E273C" BorderBrush="#3B4C6F" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,5" VerticalAlignment="Center">
-                                                <TextBlock x:Name="TxtKeyShowHide" Text="Win + Alt + S" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="#93C5FD"/>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
+                                <!-- one row per theme, built in code from NoteSkin.All -->
+                                <StackPanel Style="{StaticResource RowStack}">
+                                    <TextBlock x:Name="TxtSkinFontsTitle" Style="{StaticResource RowTitle}"/>
+                                    <TextBlock x:Name="TxtSkinFontsDesc" Style="{StaticResource RowDesc}"/>
+                                    <StackPanel x:Name="SkinFontRowsPanel" Margin="0,12,0,0"/>
+                                </StackPanel>
                                 </StackPanel>
                             </Border>
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- ==================================================== -->
-                    <!-- SECTION 4: TEXT PROOFING & AUTOCORRECT               -->
-                    <!-- ==================================================== -->
-                    <ScrollViewer x:Name="PanelProofing" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                        <StackPanel Margin="0,0,6,0">
-                            <!-- Section Title -->
-                            <StackPanel Margin="0,0,0,16">
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="globe" Size="18" StrokeThickness="2.0" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtSection4Title" Text="Text Proofing &amp; Autocorrect (V2.0)" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <TextBlock x:Name="TxtSection4Subtitle" Text="Smart typing intelligence, real-time spellcheck, autocorrect rules, and symbol shortcuts." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,4,0,0"/>
                             </StackPanel>
-
-                            <!-- Spell Check & Language Card -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
+                            </ScrollViewer>
+                        </DockPanel>
+                        <ScrollViewer x:Name="PanelHotkeys" Style="{StaticResource Page}" Visibility="Collapsed">
+                            <StackPanel Margin="0,0,12,0">
+                            <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <!-- Spell Check -->
-                                    <Grid Margin="0,0,0,10">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtSpellCheckTitle" Text="Real-Time Spell Checking" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtSpellCheckDesc" Text="Underline misspelled words with suggestions on right-click." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <CheckBox x:Name="ChkSpellCheck" Grid.Column="1" Style="{StaticResource ModernSwitch}" IsChecked="True" VerticalAlignment="Center"/>
-                                    </Grid>
-
-                                    <Separator Margin="0,0,0,10"/>
-
-                                    <!-- Proofing Language Selector -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="200"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtProofingDictTitle" Text="Proofing Language Dictionary" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtProofingDictDesc" Text="Active dictionary used for spell checking verification." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <ComboBox x:Name="CmbProofingLanguage" Grid.Column="1" Height="36" VerticalAlignment="Center" SelectionChanged="CmbProofingLanguage_SelectionChanged"/>
-                                    </Grid>
-
-                                    <!-- Dynamic Language Status Text -->
-                                    <TextBlock x:Name="TxtLanguageStatus" FontSize="{StaticResource FontSizeCaption}" Foreground="#38BDF8" Margin="0,8,0,0" TextWrapping="Wrap"/>
-
-                                    <!-- OS Language Info Note -->
-                                    <Border Background="#141926" BorderBrush="#222D42" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,8" Margin="0,10,0,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <controls:LucideIcon IconKey="globe" Size="13" StrokeThickness="1.8" Foreground="#64748B" Margin="0,2,8,0" VerticalAlignment="Top"/>
-                                            <TextBlock x:Name="TxtWindowsDictNotice" Text="Windows Spell Checking relies on Windows language dictionaries. Any language installed on your PC (e.g. English, German) works automatically. To add more languages to Windows, open Windows Settings → Time &amp; Language → Language." FontSize="{StaticResource FontSizeCaption}" Foreground="#8898B4" TextWrapping="Wrap" MaxWidth="430"/>
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Smart Typing Automation Card -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <!-- Autocorrect -->
-                                    <Grid Margin="0,0,0,10">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtAutocorrectTitle" Text="Autocorrect Typos As You Type" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtAutocorrectDesc" Text="Automatically fix common typos (e.g., 'teh' → 'the', 'dont' → 'don't'). Press Backspace to revert." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <CheckBox x:Name="ChkAutocorrect" Grid.Column="1" Style="{StaticResource ModernSwitch}" IsChecked="True" VerticalAlignment="Center"/>
-                                    </Grid>
-
-                                    <Separator Margin="0,0,0,10"/>
-
-                                    <!-- Sentence Auto-Capitalization -->
-                                    <Grid Margin="0,0,0,10">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtAutoCapTitle" Text="Auto-Capitalize Sentences" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtAutoCapDesc" Text="Capitalize the first letter of sentences and standalone 'i'." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <CheckBox x:Name="ChkAutoCapitalize" Grid.Column="1" Style="{StaticResource ModernSwitch}" IsChecked="True" VerticalAlignment="Center"/>
-                                    </Grid>
-
-                                    <Separator Margin="0,0,0,10"/>
-
-                                    <!-- Smart Symbol Replacements -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtSmartSymbolsTitle" Text="Smart Symbol Replacements" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtSmartSymbolsDesc" Text="Convert typing shortcuts like '->' to '→', '--' to '—', '!=' to '≠', '(c)' to '©'." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <CheckBox x:Name="ChkSmartSymbols" Grid.Column="1" Style="{StaticResource ModernSwitch}" IsChecked="True" VerticalAlignment="Center"/>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Custom Autocorrect Rules -->
-                            <Grid>
-                                <!-- Custom Rules Button -->
-                                <Button x:Name="BtnOpenCustomRules" Style="{StaticResource GlowButton}" Padding="12,10" Click="BtnOpenCustomRules_Click" HorizontalContentAlignment="Left">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <controls:LucideIcon IconKey="wand-2" Size="18" StrokeThickness="2.4" Foreground="{StaticResource AccentBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock x:Name="TxtCustomRulesBtnTitle" Text="Autocorrect Rules (.json)" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtCustomRulesBtnDesc" Text="Define custom text expansions" FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </Button>
-                            </Grid>
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- ==================================================== -->
-                    <!-- SECTION 5: TRASH & 48-HOUR RECOVERY                  -->
-                    <!-- ==================================================== -->
-                    <ScrollViewer x:Name="PanelTrash" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                        <StackPanel Margin="0,0,6,0">
-                            <!-- Section Title -->
-                            <StackPanel Margin="0,0,0,16">
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="trash-2" Size="18" StrokeThickness="2.6" Foreground="#FB7185" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtSection5Title" Text="Trash &amp; 48-Hour Recovery" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <TextBlock x:Name="TxtSection5Subtitle" Text="Safeguard against accidental deletions with automatic local retention." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            </StackPanel>
-
-                            <!-- Retention Status Card -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,16" Margin="0,0,0,14">
-                                <StackPanel>
-                                    <Grid Margin="0,0,0,12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtRetentionTitle" Text="48-Hour Safety Recovery Period" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtRetentionDesc" Text="Deleted notes are automatically preserved locally for 48 hours before permanent purging." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <Border Grid.Column="1" Background="#1D1428" BorderBrush="#4A2F6B" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="12,6" VerticalAlignment="Center">
-                                            <TextBlock x:Name="TxtTrashCount" Text="0 Notes in Trash" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
-                                        </Border>
-                                    </Grid>
-
-                                    <Separator Margin="0,0,0,14"/>
-
-                                    <TextBlock x:Name="TxtTrashActionsTitle" Text="Actions &amp; File Management" FontSize="{StaticResource FontSizeCaption}" FontWeight="SemiBold" Foreground="#A8B5CD" Margin="0,0,0,10"/>
-
-                                    <!-- Action Buttons -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <!-- Open Trash in Explorer -->
-                                        <Button x:Name="BtnOpenTrash" Grid.Column="0" Style="{StaticResource GlowButton}" Padding="14,10" Margin="0,0,6,0" Click="BtnOpenTrash_Click">
-                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                <controls:LucideIcon IconKey="folder" Size="16" StrokeThickness="2.4" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                <TextBlock x:Name="TxtOpenTrashBtn" Text="Open Trash Folder in Explorer" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-
-                                        <!-- Empty Trash Now -->
-                                        <Button x:Name="BtnEmptyTrash" Grid.Column="1" Style="{StaticResource GlowButton}" Padding="14,10" Margin="6,0,0,0" Click="BtnEmptyTrash_Click">
-                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                <controls:LucideIcon IconKey="trash-2" Size="16" StrokeThickness="2.4" Foreground="#FB7185" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                                <TextBlock x:Name="TxtEmptyTrashBtn" Text="Empty Trash Folder Now" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            </StackPanel>
-                                        </Button>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </ScrollViewer>
-
-                    <!-- ==================================================== -->
-                    <!-- SECTION 6: MEMORY & PERFORMANCE OPTIMIZATION         -->
-                    <!-- ==================================================== -->
-                    <ScrollViewer x:Name="PanelPerformance" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                        <StackPanel Margin="0,0,6,0">
-                            <!-- Section Title -->
-                            <StackPanel Margin="0,0,0,16">
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="cpu" Size="18" StrokeThickness="2.6" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtSection6Title" Text="Memory &amp; System Performance" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <TextBlock x:Name="TxtSection6Subtitle" Text="Manage background RAM optimization, automatic working set trimming, and performance." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            </StackPanel>
-
-                            <!-- 1. Automatic RAM Optimization Toggle Card -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,14" Margin="0,0,0,12">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock x:Name="TxtAutoTrimTitle" Text="Automatic Background RAM Trimming" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                        <TextBlock x:Name="TxtAutoTrimDesc" Text="Continuously compacts memory heap and flushes inactive working set pages back to Windows every 3 minutes when SmartNotes is idle." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkHotkeys" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtHotkeysToggleTitle}" IsChecked="True" Checked="ChkHotkeys_Changed" Unchecked="ChkHotkeys_Changed"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtHotkeysToggleTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtHotkeysToggleDesc" Style="{StaticResource RowDesc}"/>
                                     </StackPanel>
-                                    <CheckBox x:Name="ChkAutoTrimMemory" Grid.Column="1" Style="{StaticResource ModernSwitch}" IsChecked="True" VerticalAlignment="Center"/>
-                                </Grid>
+                                </DockPanel>
+                                </StackPanel>
                             </Border>
-
-                            <!-- 2. RAM Footprint & Manual Trim Card -->
-                            <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="16,16" Margin="0,0,0,12">
+                            <Border x:Name="HotkeyList" Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <Grid Margin="0,0,0,14">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                            <TextBlock x:Name="TxtWorkingSetTitle" Text="Physical Working Set RAM Footprint" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                            <TextBlock x:Name="TxtRamStatus" Text="Working Set: Calculating..." FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" Margin="0,4,0,0"/>
-                                            <TextBlock x:Name="TxtWorkingSetDesc" Text="SmartNotes aggressively releases unreferenced memory pages directly back to the Windows OS kernel." FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                                        </StackPanel>
-                                        <Button x:Name="BtnOptimizeRam" Grid.Column="1" Style="{StaticResource PrimaryAmberButton}" Padding="18,10" VerticalAlignment="Center" Click="BtnOptimizeRam_Click">
+                                <DockPanel Style="{StaticResource Row}">
+                                    <Border DockPanel.Dock="Right" Margin="20,0,0,0" Background="{StaticResource ControlBgBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,5" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtKeyNewNote" Text="Win + Alt + N" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtShortcut1Title" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtShortcut1Desc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <Border DockPanel.Dock="Right" Margin="20,0,0,0" Background="{StaticResource ControlBgBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,5" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtKeyBringAll" Text="Win + Alt + A" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtShortcutFrontTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtShortcutFrontDesc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <Border DockPanel.Dock="Right" Margin="20,0,0,0" Background="{StaticResource ControlBgBrush}" BorderBrush="{StaticResource ControlBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="10,5" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtKeyShowHide" Text="Win + Alt + S" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtShortcut3Title" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtShortcut3Desc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                </StackPanel>
+                            </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <ScrollViewer x:Name="PanelProofing" Style="{StaticResource Page}" Visibility="Collapsed">
+                            <StackPanel Margin="0,0,12,0">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkSpellCheck" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtSpellCheckTitle}" IsChecked="True"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtSpellCheckTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtSpellCheckDesc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <ComboBox x:Name="CmbProofingLanguage" DockPanel.Dock="Right" Style="{StaticResource RowCombo}" AutomationProperties.LabeledBy="{Binding ElementName=TxtProofingDictTitle}" SelectionChanged="CmbProofingLanguage_SelectionChanged"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtProofingDictTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtLanguageStatus" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkAutocorrect" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtAutocorrectTitle}" IsChecked="True"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtAutocorrectTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtAutocorrectDesc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkAutoCapitalize" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtAutoCapTitle}" IsChecked="True"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtAutoCapTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtAutoCapDesc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkSmartSymbols" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtSmartSymbolsTitle}" IsChecked="True"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtSmartSymbolsTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtSmartSymbolsDesc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <Button x:Name="BtnOpenCustomRules" Style="{StaticResource GlowButton}" Padding="12,7" Click="BtnOpenCustomRules_Click" DockPanel.Dock="Right" Margin="20,0,0,0" VerticalAlignment="Center">
                                             <StackPanel Orientation="Horizontal">
-                                                <controls:LucideIcon IconKey="zap" Size="16" StrokeThickness="2.6" Foreground="#FFFFFF" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                                <TextBlock x:Name="TxtTrimRamBtn" Text="Trim RAM Now" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" VerticalAlignment="Center"/>
+                                                <controls:LucideIcon IconKey="pencil" Size="15" StrokeThickness="2.2" Foreground="{StaticResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtOpenCustomRules" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
-                                    </Grid>
-
-                                    <Separator Margin="0,0,0,12"/>
-
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Grid.Column="0" Background="#101522" BorderBrush="#202A3D" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="12,8" Margin="0,0,6,0">
-                                            <StackPanel>
-                                                <TextBlock x:Name="TxtHardwareAccelTitle" Text="Hardware Acceleration" FontSize="{StaticResource FontSizeCaption}" FontWeight="Bold" Foreground="#8898B4"/>
-                                                <TextBlock x:Name="TxtHardwareAccelDesc" Text="DWM DirectX / WPF Pipeline Enabled" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" Margin="0,2,0,0"/>
-                                            </StackPanel>
-                                        </Border>
-                                        <Border Grid.Column="1" Background="#101522" BorderBrush="#202A3D" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="12,8" Margin="6,0,0,0">
-                                            <StackPanel>
-                                                <TextBlock x:Name="TxtGcTitle" Text="Garbage Collection" FontSize="{StaticResource FontSizeCaption}" FontWeight="Bold" Foreground="#8898B4"/>
-                                                <TextBlock x:Name="TxtGcDesc" Text=".NET 10 Non-Intrusive LOH Compaction" FontSize="{StaticResource FontSizeCaption}" Foreground="#FFFFFF" Margin="0,2,0,0"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- 3. Language & Resource Memory Architecture Note -->
-                            <Border Background="#141926" BorderBrush="#222D42" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="14,12">
-                                <StackPanel Orientation="Horizontal">
-                                    <controls:LucideIcon IconKey="info" Size="16" StrokeThickness="2.2" Foreground="#38BDF8" Margin="0,2,10,0" VerticalAlignment="Top"/>
-                                    <StackPanel MaxWidth="440">
-                                        <TextBlock x:Name="TxtZeroRamTitle" Text="Zero-RAM Idle Architecture" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="#FFFFFF"/>
-                                        <TextBlock x:Name="TxtZeroRamDesc" Text="Installed Windows language packs, dictionaries, and unopened notes remain stored on disk and consume 0 MB of RAM while inactive. Only active note dictionaries are loaded into memory on demand." FontSize="{StaticResource FontSizeCaption}" Foreground="#8898B4" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtCustomRulesBtnTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtCustomRulesBtnDesc" Style="{StaticResource RowDesc}"/>
                                     </StackPanel>
+                                </DockPanel>
                                 </StackPanel>
                             </Border>
-                        </StackPanel>
-                    </ScrollViewer>
-
+                            </StackPanel>
+                        </ScrollViewer>
+                        <ScrollViewer x:Name="PanelTrash" Style="{StaticResource Page}" Visibility="Collapsed">
+                            <StackPanel Margin="0,0,12,0">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                <StackPanel Style="{StaticResource RowStack}">
+                                    <TextBlock x:Name="TxtRetentionTitle" Style="{StaticResource RowTitle}"/>
+                                    <TextBlock x:Name="TxtRetentionDesc" Style="{StaticResource RowDesc}"/>
+                                </StackPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button x:Name="BtnOpenTrash" Style="{StaticResource GlowButton}" Padding="12,7" Click="BtnOpenTrash_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:LucideIcon IconKey="folder" Size="15" StrokeThickness="2.2" Foreground="{StaticResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtOpenTrashBtn" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="BtnEmptyTrash" Style="{StaticResource GlowButton}" Padding="12,7" Click="BtnEmptyTrash_Click" Margin="8,0,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:LucideIcon IconKey="trash-2" Size="15" StrokeThickness="2.2" Foreground="{StaticResource AlertRedBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtEmptyTrashBtn" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock x:Name="TxtTrashCount" Style="{StaticResource RowTitle}"/>
+                                </DockPanel>
+                                </StackPanel>
+                            </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <ScrollViewer x:Name="PanelPerformance" Style="{StaticResource Page}" Visibility="Collapsed">
+                            <StackPanel Margin="0,0,12,0">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <CheckBox x:Name="ChkAutoTrimMemory" DockPanel.Dock="Right" Style="{StaticResource RowSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TxtAutoTrimTitle}" IsChecked="True"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtAutoTrimTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtAutoTrimDesc" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Style="{StaticResource RowLine}"/>
+                                <DockPanel Style="{StaticResource Row}">
+                                    <Button x:Name="BtnOptimizeRam" Style="{StaticResource GlowButton}" Padding="12,7" Click="BtnOptimizeRam_Click" DockPanel.Dock="Right" Margin="20,0,0,0" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal">
+                                                <controls:LucideIcon IconKey="zap" Size="15" StrokeThickness="2.2" Foreground="{StaticResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtTrimRamBtn" FontSize="{StaticResource FontSizeBody}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtWorkingSetTitle" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="TxtRamStatus" Style="{StaticResource RowDesc}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                </StackPanel>
+                            </Border>
+                            </StackPanel>
+                        </ScrollViewer>
                 </Grid>
+
+                <Border Grid.Row="2" BorderBrush="{StaticResource HoverBgBrush}" BorderThickness="0,1,0,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,24,0">
+                        <Button x:Name="BtnCancel" Style="{StaticResource GlowButton}" Padding="18,8" Margin="0,0,10,0" IsCancel="True" Click="CloseBtn_Click">
+                            <TextBlock x:Name="TxtBtnCancel"/>
+                        </Button>
+                        <Button x:Name="BtnSave" Style="{StaticResource PrimaryButton}" Padding="24,8" Click="SaveBtn_Click">
+                            <TextBlock x:Name="TxtBtnSave"/>
+                        </Button>
+                    </StackPanel>
+                </Border>
             </Grid>
-
-            <!-- 3. FOOTER BAR -->
-            <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,9,9" SnapsToDevicePixels="True">
-                <Grid Margin="18,0,18,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Status Text -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <controls:LucideIcon IconKey="check-check" Size="14" StrokeThickness="2.4" Foreground="{StaticResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtFooterStatus" Text="Changes take effect immediately upon saving" FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" VerticalAlignment="Center"/>
-                    </StackPanel>
-
-                    <!-- Save / Cancel Buttons -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="BtnCancel" Style="{StaticResource GlowButton}" Padding="18,8" Margin="0,0,10,0" Click="CloseBtn_Click">
-                            <TextBlock x:Name="TxtBtnCancel" Text="Cancel"/>
-                        </Button>
-                        <Button x:Name="BtnSave" Style="{StaticResource PrimaryAmberButton}" Padding="24,8" Click="SaveBtn_Click">
-                            <TextBlock x:Name="TxtBtnSave" Text="Save Settings"/>
-                        </Button>
-                    </StackPanel>
-                </Grid>
-            </Border>
         </Grid>
     </Border>
 </Window>

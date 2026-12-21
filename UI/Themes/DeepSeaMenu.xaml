@@ -46,8 +46,9 @@
 
     <!-- Popup text -->
     <SolidColorBrush x:Key="MenuHeaderBrush" Color="#8FE3EC" po:Freeze="True"/>
-    <FontFamily x:Key="MenuHeaderFont">pack://application:,,,/Assets/Fonts/#Audiowide, Segoe UI</FontFamily>
+    <FontFamily x:Key="MenuHeaderFont">/SmartNotes;component/Assets/Fonts/#Audiowide, Segoe UI</FontFamily>
     <sys:Double x:Key="MenuHeaderFontSize">11</sys:Double>
+    <FontWeight x:Key="MenuHeaderFontWeight">Normal</FontWeight>
     <SolidColorBrush x:Key="MenuLabelBrush" Color="#DDF4F5" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuLabelMutedBrush" Color="#86AEB8" po:Freeze="True"/>
 

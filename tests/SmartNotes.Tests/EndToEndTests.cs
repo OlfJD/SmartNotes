@@ -262,11 +262,15 @@ public static class EndToEndTests
         try
         {
             Assert.True(suggested.IndexOfAny(Path.GetInvalidFileNameChars()) < 0, $"suggested file name is valid, got '{suggested}'");
-            // Like a user: go to the folder first (Save with a folder name opens it), then save under a plain name
-            SetText(nameBox, app.DataDir);
-            Invoke(Find(dialog!, "1"));
-            Thread.Sleep(1200);
-            SetText(Find(dialog!, "1001"), "exported.md");
+            // The whole path at once: the dialog starts in the user's own last folder, and nothing may be saved there.
+            // It can still fill in its suggestion while it opens, so type until the path stays.
+            Assert.Eventually(() =>
+            {
+                if (GetText(nameBox) == target) return true;
+                SetText(nameBox, target);
+                Thread.Sleep(300);
+                return GetText(nameBox) == target;
+            }, "the full path is in the file name box");
             Invoke(Find(dialog!, "1"));
             try
             {

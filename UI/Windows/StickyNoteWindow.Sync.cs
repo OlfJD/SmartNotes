@@ -101,11 +101,14 @@ public partial class StickyNoteWindow
         return true;
     }
 
-    /// <summary>Another PC deleted this note: it goes to this PC's trash too (so it can still be restored here).</summary>
-    public void RemoveBySync()
+    /// <summary>Another PC deleted this note: it goes to this PC's trash too (so it can still be restored here).
+    /// Not while an edit here is waiting to be saved: that edit is newer than the deletion, so the note stays.</summary>
+    /// <param name="deletedAt">When the other PC deleted it. Passing that on, not "now", keeps an edit made on a third PC in between.</param>
+    public void RemoveBySync(DateTime deletedAt)
     {
+        if (_saveDebounceTimer?.IsEnabled == true || _saveRetryTimer?.IsEnabled == true) return;
         SaveNoteState();
-        if (!_storageService.DeleteNote(_note.Id, permanent: false)) return; // no trash copy: keep the note
+        if (!_storageService.DeleteNote(_note.Id, permanent: false, deletedAt: deletedAt)) return; // no trash copy: keep the note
         _onClosedCallback(this);
         Close();
     }

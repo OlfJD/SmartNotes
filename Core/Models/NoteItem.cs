@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SmartNotes.Core.Services;
 
 namespace SmartNotes.Core.Models;
 
@@ -97,6 +98,8 @@ public class NoteItem
     public bool IsUntouchedSample => IsSample && ChangedAt == null && (ModifiedAt - CreatedAt).Duration() < TimeSpan.FromSeconds(5);
     public DateTime? DeletedAt { get; set; }
 
+    /// <summary>What the note holds, for menus and messages, in the app language (never saved: it used to end up in notes.json).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public string SnippetPreview
     {
         get
@@ -104,18 +107,26 @@ public class NoteItem
             if (ViewMode == NoteViewMode.Checklist && Checklist.Count > 0)
             {
                 int done = Checklist.FindAll(c => c.IsDone).Count;
-                return $"Checklist ({done}/{Checklist.Count} done): {string.Join(", ", Checklist.ConvertAll(c => c.Text))}";
+                return LocalizationService.T("Snippet_Checklist", done, Checklist.Count, string.Join(", ", Checklist.ConvertAll(c => c.Text)));
             }
             if (ViewMode == NoteViewMode.CopyCompartments && CopyList.Count > 0)
             {
-                return $"Copy List ({CopyList.Count} items): {string.Join(" | ", CopyList.ConvertAll(c => c.Text))}";
+                return LocalizationService.T("Snippet_CopyList", CopyList.Count, string.Join(" | ", CopyList.ConvertAll(c => c.Text)));
             }
             if (ViewMode == NoteViewMode.Sketch)
             {
-                return string.IsNullOrEmpty(Sketch) ? "(Empty Drawing)" : "(Drawing)";
+                return LocalizationService.T(string.IsNullOrEmpty(Sketch) ? "Snippet_EmptyDrawing" : "Snippet_Drawing");
             }
-            return string.IsNullOrEmpty(Content) ? "(Empty Note)" : Content;
+            return string.IsNullOrWhiteSpace(Content) ? LocalizationService.T("Snippet_Empty") : Content;
         }
+    }
+
+    /// <summary>The title, or what the note holds if it has none, on one line and at most <paramref name="max"/> characters.</summary>
+    public string ShortLabel(int max)
+    {
+        string text = string.IsNullOrWhiteSpace(Title) ? SnippetPreview : Title;
+        text = string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return text.Length > max ? text[..max].TrimEnd() + "…" : text;
     }
 
     public NoteItem Clone()
@@ -123,7 +134,7 @@ public class NoteItem
         return new NoteItem
         {
             Id = Guid.NewGuid(),
-            Title = string.IsNullOrEmpty(Title) ? "" : $"{Title} (Copy)",
+            Title = string.IsNullOrEmpty(Title) ? "" : LocalizationService.T("Note_CopyTitle", Title),
             Content = Content,
             Checklist = Checklist.ConvertAll(item => new TodoCheckItem { Id = Guid.NewGuid().ToString("N"), Text = item.Text, IsDone = item.IsDone }),
             CopyList = CopyList.ConvertAll(item => new CopySnippetItem { Id = Guid.NewGuid().ToString("N"), Text = item.Text }),
@@ -136,6 +147,7 @@ public class NoteItem
             ColorKey = ColorKey,
             SkinKey = SkinKey,
             RuneKey = RuneKey,
+            Emblems = new(Emblems ?? new()), // a chosen constellation or creature belongs to the look, too
             PinMode = PinMode,
             LinkedApp = LinkedApp,
             LinkedAppName = LinkedAppName,

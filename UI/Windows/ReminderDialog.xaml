@@ -45,7 +45,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <controls:LucideIcon Grid.Column="0" IconKey="bell" Size="14" StrokeThickness="2.2" Foreground="{DynamicResource MenuAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock x:Name="TxtTitle" Grid.Column="1" Text="Remind Me" FontFamily="{DynamicResource MenuHeaderFont}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource MenuHeaderBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtTitle" Grid.Column="1" Text="Remind Me" FontFamily="{DynamicResource MenuHeaderFont}" FontSize="12.5" FontWeight="{DynamicResource MenuHeaderFontWeight}" Foreground="{DynamicResource MenuHeaderBrush}" VerticalAlignment="Center"/>
                             <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="26" Height="26" Padding="0" Click="BtnCancel_Click">
                                 <controls:LucideIcon IconKey="x" Size="13" StrokeThickness="2.2" Foreground="{DynamicResource MenuLabelMutedBrush}"/>
                             </Button>
@@ -89,11 +89,11 @@
                     <Border Grid.Row="2" BorderBrush="{DynamicResource MenuSeparatorBrush}" BorderThickness="0,1,0,0" Margin="10,0" Padding="6,12,6,14">
                         <Grid>
                             <Button x:Name="BtnRemove" HorizontalAlignment="Left" Style="{StaticResource IconButton}" Height="34" Padding="10,0" Click="BtnRemove_Click" Visibility="Collapsed">
-                                <TextBlock x:Name="TxtRemove" Text="Remove reminder" FontFamily="{DynamicResource MenuChoiceFont}" Foreground="{DynamicResource MenuDangerBrush}" FontSize="13.5" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="TxtRemove" Text="Remove reminder" FontFamily="{DynamicResource MenuChoiceFont}" Foreground="{DynamicResource MenuDangerBrush}" FontSize="13.5" FontWeight="{DynamicResource MenuItemFontWeight}"/>
                             </Button>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button x:Name="BtnCancel" Click="BtnCancel_Click" Content="Cancel" MinWidth="84" Height="34" Padding="14,0" Margin="0,0,10,0" FontSize="13.5" FontWeight="SemiBold" Style="{DynamicResource PopupChoiceButtonStyle}"/>
-                                <Button x:Name="BtnSet" Click="BtnSet_Click" Content="Set Reminder" MinWidth="110" Height="34" Padding="14,0" FontSize="13.5" FontWeight="Bold" Style="{DynamicResource PopupPrimaryButtonStyle}"/>
+                                <Button x:Name="BtnCancel" Click="BtnCancel_Click" Content="Cancel" MinWidth="84" Height="34" Padding="14,0" Margin="0,0,10,0" FontSize="13.5" FontWeight="{DynamicResource MenuItemFontWeight}" Style="{DynamicResource PopupChoiceButtonStyle}"/>
+                                <Button x:Name="BtnSet" Click="BtnSet_Click" Content="Set Reminder" MinWidth="110" Height="34" Padding="14,0" FontSize="13.5" FontWeight="{DynamicResource MenuStrongFontWeight}" Style="{DynamicResource PopupPrimaryButtonStyle}"/>
                             </StackPanel>
                         </Grid>
                     </Border>

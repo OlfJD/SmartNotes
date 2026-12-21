@@ -101,8 +101,17 @@ public partial class ProgramPickerDialog : Window
             panel.Children.Add(open);
         }
         var text = new StackPanel();
-        bool linked = string.Equals(AppLink.Normalize(_current), p.ExeName, StringComparison.OrdinalIgnoreCase);
-        text.Children.Add(new TextBlock { Text = p.DisplayName, FontWeight = linked ? FontWeights.Bold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis });
+        var name = new TextBlock { Text = p.DisplayName, TextTrimming = TextTrimming.CharacterEllipsis };
+        if (string.Equals(AppLink.Normalize(_current), p.ExeName, StringComparison.OrdinalIgnoreCase))
+        {
+            // the program this note is linked to now
+            name.SetResourceReference(TextBlock.FontWeightProperty, "MenuStrongFontWeight");
+            var tick = new LucideIcon { IconKey = "check", Size = 14, StrokeThickness = 2.4, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            tick.SetResourceReference(LucideIcon.ForegroundProperty, "MenuAccentBrush");
+            DockPanel.SetDock(tick, Dock.Right);
+            panel.Children.Add(tick);
+        }
+        text.Children.Add(name);
         var exe = new TextBlock { Text = p.ExeName, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
         exe.SetResourceReference(TextBlock.ForegroundProperty, "MenuLabelMutedBrush");
         text.Children.Add(exe);

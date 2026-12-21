@@ -33,6 +33,8 @@ public class DesktopWindowManager
     private Win32Api.POINT _dragStartCursor;
     private Win32Api.POINT _dragStartWinPos;
 
+    private List<Win32Api.RECT> _workAreas = new(); // read once per drag
+
     private readonly List<ClusterMemberInfo> _activeClusterSiblings = new();
     private readonly HashSet<Guid> _clusterNoteIds = new();
 
@@ -65,6 +67,7 @@ public class DesktopWindowManager
     public void StartDrag()
     {
         _isModalMove = true;
+        _workAreas = ScreenPlacement.WorkAreas();
         Win32Api.GetCursorPos(out _dragStartCursor);
 
         if (_hwnd != IntPtr.Zero && Win32Api.GetWindowRect(_hwnd, out var winRect))
@@ -272,6 +275,10 @@ public class DesktopWindowManager
         ApplyPinMode(floating ? NotePinMode.AlwaysOnTop : savedMode);
     }
 
+    /// <summary>SWP_SHOWWINDOW, but never for a note that was hidden: with it, a note hidden while it had the focus (Hide All,
+    /// a linked note) came back as soon as the lost focus sent it to the bottom, and Settings > Save showed all hidden notes.</summary>
+    private uint ShowFlag => _window.IsLoaded && !_window.IsVisible ? 0 : Win32Api.SWP_SHOWWINDOW;
+
     public void ApplyPinMode(NotePinMode pinMode)
     {
         _currentPinMode = pinMode;
@@ -284,21 +291,21 @@ public class DesktopWindowManager
                 _window.Topmost = false;
                 _isInteracting = false;
                 Win32Api.SetWindowPos(_hwnd, Win32Api.HWND_BOTTOM, 0, 0, 0, 0,
-                    Win32Api.SWP_NOMOVE | Win32Api.SWP_NOSIZE | Win32Api.SWP_NOACTIVATE | Win32Api.SWP_SHOWWINDOW);
+                    Win32Api.SWP_NOMOVE | Win32Api.SWP_NOSIZE | Win32Api.SWP_NOACTIVATE | ShowFlag);
                 break;
 
             case NotePinMode.AlwaysOnTop:
                 _window.Topmost = true;
                 _isInteracting = true;
                 Win32Api.SetWindowPos(_hwnd, Win32Api.HWND_TOPMOST, 0, 0, 0, 0,
-                    Win32Api.SWP_NOMOVE | Win32Api.SWP_NOSIZE | Win32Api.SWP_SHOWWINDOW | (_floating ? Win32Api.SWP_NOACTIVATE : 0));
+                    Win32Api.SWP_NOMOVE | Win32Api.SWP_NOSIZE | ShowFlag | (_floating || ShowFlag == 0 ? Win32Api.SWP_NOACTIVATE : 0));
                 break;
 
             case NotePinMode.Normal:
                 _window.Topmost = false;
                 _isInteracting = true;
                 Win32Api.SetWindowPos(_hwnd, Win32Api.HWND_NOTOPMOST, 0, 0, 0, 0,
-                    Win32Api.SWP_NOMOVE | Win32Api.SWP_NOSIZE | Win32Api.SWP_SHOWWINDOW);
+                    Win32Api.SWP_NOMOVE | Win32Api.SWP_NOSIZE | ShowFlag | (ShowFlag == 0 ? Win32Api.SWP_NOACTIVATE : 0));
                 break;
         }
     }
@@ -311,7 +318,7 @@ public class DesktopWindowManager
         {
             _isInteracting = false;
             Win32Api.SetWindowPos(_hwnd, Win32Api.HWND_BOTTOM, 0, 0, 0, 0,
-                Win32Api.SWP_NOMOVE | Win32Api.SWP_NOSIZE | Win32Api.SWP_NOACTIVATE | Win32Api.SWP_SHOWWINDOW);
+                Win32Api.SWP_NOMOVE | Win32Api.SWP_NOSIZE | Win32Api.SWP_NOACTIVATE | ShowFlag);
         }
     }
 
@@ -355,7 +362,9 @@ public class DesktopWindowManager
 
         if (msg == Win32Api.WM_ENTERSIZEMOVE)
         {
-            StartDrag();
+            // not again when the press already started it: Windows gets here only after the pointer has moved a little, and
+            // measured from there, a note dragged quickly trailed behind the pointer
+            if (!_isModalMove) StartDrag();
         }
         else if (msg == Win32Api.WM_EXITSIZEMOVE)
         {
@@ -373,24 +382,22 @@ public class DesktopWindowManager
 
                 var otherRects = App.Instance?.GetOtherNoteRects(excludedIds) ?? new List<Win32Api.RECT>();
 
-                var screenRect = new Win32Api.RECT(
-                    (int)SystemParameters.WorkArea.Left,
-                    (int)SystemParameters.WorkArea.Top,
-                    (int)SystemParameters.WorkArea.Right,
-                    (int)SystemParameters.WorkArea.Bottom
-                );
-
                 Win32Api.RECT baseRect;
+                Win32Api.POINT over; // the note snaps to the edges of the screen this point is on
                 if (_isModalMove && Win32Api.GetCursorPos(out var curCursor))
                 {
                     int rawLeft = _dragStartWinPos.x + (curCursor.x - _dragStartCursor.x);
                     int rawTop = _dragStartWinPos.y + (curCursor.y - _dragStartCursor.y);
                     baseRect = new Win32Api.RECT(rawLeft, rawTop, rawLeft + currentRect.Width, rawTop + currentRect.Height);
+                    over = curCursor;
                 }
                 else
                 {
                     baseRect = currentRect;
+                    over = new Win32Api.POINT(currentRect.left + currentRect.Width / 2, currentRect.top + currentRect.Height / 2);
                 }
+                // in pixels, like everything else here (SystemParameters.WorkArea is the main screen in scaled units)
+                var screenRect = ScreenPlacement.AreaAt(over.x, over.y, _workAreas) ?? baseRect;
 
                 // snap the visible body (shaped skins draw inside their window), then move the window by the same amount
                 var inset = _window is StickyNoteWindow note ? note.VisualInsetPx : default;

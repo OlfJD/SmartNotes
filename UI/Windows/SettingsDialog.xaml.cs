@@ -7,6 +7,7 @@ using System.Windows.Input;
 using SmartNotes.Core.Models;
 using SmartNotes.Core.Native;
 using SmartNotes.Core.Services;
+using SmartNotes.UI.Controls;
 
 namespace SmartNotes.UI.Windows;
 
@@ -75,8 +76,7 @@ public partial class SettingsDialog : Window
         {
             SliderUnfocusedOpacity.Value = Math.Round(s.UnfocusedOpacity * 100);
             TxtUnfocusedOpacityPercent.Text = $"{(int)SliderUnfocusedOpacity.Value}%";
-            PnlUnfocusedOpacitySlider.Opacity = s.EnableUnfocusedTransparency ? 1.0 : 0.4;
-            SliderUnfocusedOpacity.IsEnabled = s.EnableUnfocusedTransparency;
+            PnlUnfocusedOpacitySlider.Visibility = s.EnableUnfocusedTransparency ? Visibility.Visible : Visibility.Collapsed;
 
             // Populate UI Languages
             CmbAppLanguage.ItemsSource = LocalizationService.SupportedLanguages.Select(l => l.DisplayName).ToList();
@@ -97,10 +97,8 @@ public partial class SettingsDialog : Window
             ChkAutoCapitalize.IsChecked = s.AutoCapitalizeSentences;
             ChkSmartSymbols.IsChecked = s.SmartSymbolReplacements;
 
-            // Populate Colors
-            CmbDefaultColor.ItemsSource = new List<string> { "Amber", "Emerald", "Violet", "Cyan", "Rose", "Obsidian", "Gold", "Mint" };
-            CmbDefaultColor.SelectedItem = s.DefaultColorKey;
-            PopulateSkinCombo(s.DefaultSkinKey);
+            _defaultThemeKey = NoteSkin.Get(s.DefaultSkinKey).Key;
+            _defaultColorKey = s.DefaultColorKey;
             BuildSkinFontRows(s);
 
             // Populate Font Sizes ("Default" used to sit on 14 pt although new notes start at 16 pt)
@@ -130,139 +128,113 @@ public partial class SettingsDialog : Window
 
     private void ApplyLocalization()
     {
-        // Window Title & Headers
         Title = LocalizationService.T("Settings_Title");
-        TxtSettingsHeaderTitle.Text = LocalizationService.T("Settings_Title");
+        foreach (var (label, key) in new (TextBlock, string)[]
+        {
+            (TxtSettingsHeaderTitle, "Settings_Title"),
+            (TxtBtnCancel, "Btn_Cancel"),
+            (TxtBtnSave, "Btn_Save"),
+
+            (TxtNavGeneral, "Nav_General"),
+            (TxtNavAppearance, "Nav_Appearance"),
+            (TxtNavHotkeys, "Nav_Hotkeys"),
+            (TxtNavProofing, "Nav_Proofing"),
+            (TxtNavTrash, "Nav_Trash"),
+            (TxtNavPerformance, "Nav_Performance"),
+
+            (TxtAppLangTitle, "General_AppLangTitle"),
+            (TxtStartupTitle, "General_StartupTitle"),
+            (TxtStartupDesc, "General_StartupDesc"),
+            (TxtDesktopStuckTitle, "General_DesktopStuckTitle"),
+            (TxtDesktopStuckDesc, "General_DesktopStuckDesc"),
+            (TxtTransparencyTitle, "ColorPopup_DimUnfocused"), // the same switch as in a note's theme picker
+            (TxtTransparencyDesc, "General_TransparencyDesc"),
+            (TxtUnfocusedOpacityTitle, "ColorPopup_UnfocusedOpacity"),
+            (TxtSyncTitle, "Sync_Title"),
+            (TxtSyncDesc, "Sync_Desc"),
+            (TxtChooseSyncFolder, "Sync_Choose"),
+            (TxtSyncOff, "Sync_TurnOff"),
+
+            (TxtDefaultSkinTitle, "Appearance_DefaultSkinTitle"),
+            (TxtDefaultSkinDesc, "Appearance_DefaultSkinDesc"),
+            (TxtDefaultColorTitle, "ColorPopup_Color"),
+            (TxtDefaultFontSizeTitle, "Appearance_DefaultFontSizeTitle"),
+            (TxtLivingThemesTitle, "Appearance_LivingTitle"),
+            (TxtLivingThemesDesc, "Appearance_LivingDesc"),
+            (TxtSkinFontsTitle, "Appearance_SkinFontsTitle"),
+            (TxtSkinFontsDesc, "Appearance_SkinFontsDesc"),
+            (PreviewNoteTitle, "Appearance_PreviewTitle"),
+            (PreviewNoteBody, "Appearance_PreviewBody"),
+
+            (TxtHotkeysToggleTitle, "Hotkeys_ToggleTitle"),
+            (TxtHotkeysToggleDesc, "Hotkeys_ToggleDesc"),
+            (TxtShortcut1Title, "Hotkeys_NewNote"),
+            (TxtShortcut1Desc, "Hotkeys_NewNoteDesc"),
+            (TxtShortcutFrontTitle, "Hotkeys_BringFront"),
+            (TxtShortcutFrontDesc, "Hotkeys_BringFrontDesc"),
+            (TxtShortcut3Title, "Hotkeys_ToggleNotes"),
+            (TxtShortcut3Desc, "Hotkeys_ToggleNotesDesc"),
+
+            (TxtSpellCheckTitle, "Proofing_SpellCheckTitle"),
+            (TxtSpellCheckDesc, "Proofing_SpellCheckDesc"),
+            (TxtProofingDictTitle, "Proofing_DictTitle"),
+            (TxtAutocorrectTitle, "Proofing_AutocorrectTitle"),
+            (TxtAutocorrectDesc, "Proofing_AutocorrectDesc"),
+            (TxtAutoCapTitle, "Proofing_AutoCapTitle"),
+            (TxtAutoCapDesc, "Proofing_AutoCapDesc"),
+            (TxtSmartSymbolsTitle, "Proofing_SmartSymbolsTitle"),
+            (TxtSmartSymbolsDesc, "Proofing_SmartSymbolsDesc"),
+            (TxtCustomRulesBtnTitle, "Proofing_CustomRulesBtn"),
+            (TxtCustomRulesBtnDesc, "Proofing_CustomRulesDesc"),
+            (TxtOpenCustomRules, "Proofing_CustomRulesEdit"),
+
+            (TxtRetentionTitle, "Trash_RetentionTitle"),
+            (TxtRetentionDesc, "Trash_RetentionDesc"),
+            (TxtOpenTrashBtn, "Trash_OpenExplorerBtn"),
+            (TxtEmptyTrashBtn, "Trash_EmptyBtn"),
+
+            (TxtAutoTrimTitle, "Perf_AutoTrimTitle"),
+            (TxtAutoTrimDesc, "Perf_AutoTrimDesc"),
+            (TxtWorkingSetTitle, "Perf_WorkingSetTitle"),
+            (TxtTrimRamBtn, "Perf_TrimNowBtn"),
+        })
+        {
+            label.Text = LocalizationService.T(key);
+        }
         TxtSettingsHeaderBadge.Text = LocalizationService.T("App_VersionBadge", UpdateService.CurrentVersion.ToString(3));
-        TxtSettingsHeaderSubtitle.Text = LocalizationService.T("Settings_Subtitle");
-        TxtSidebarPreferences.Text = LocalizationService.T("Settings_PreferencesNav");
-        TxtEngineTitle.Text = LocalizationService.T("Settings_Engine");
-        TxtEngineInfo.Text = LocalizationService.T("Settings_EngineInfo");
+        System.Windows.Automation.AutomationProperties.SetName(BtnCloseHeader, LocalizationService.T("Btn_Cancel"));
 
-        // Sidebar Navigation
-        TxtNavGeneral.Text = LocalizationService.T("Nav_General");
-        TxtNavAppearance.Text = LocalizationService.T("Nav_Appearance");
-        TxtNavHotkeys.Text = LocalizationService.T("Nav_Hotkeys");
-        TxtNavProofing.Text = LocalizationService.T("Nav_Proofing");
-        TxtNavTrash.Text = LocalizationService.T("Nav_Trash");
-        TxtNavPerformance.Text = LocalizationService.T("Nav_Performance");
+        // lists with texts in them: the same choice again, in the new language
+        bool wasSuppressed = _suppressEvents;
+        _suppressEvents = true;
+        int size = CmbDefaultFontSize.SelectedIndex;
+        CmbDefaultFontSize.ItemsSource = FontSizeChoices.Select(s => LocalizationService.T($"FontSize_{s}")).ToList();
+        CmbDefaultFontSize.SelectedIndex = size;
+        LocalizeSkinFontRows();
+        _suppressEvents = wasSuppressed;
+        DefaultThemeTiles.Children.Clear();
+        DefaultColorDots.Children.Clear();
+        _picturesFor = null;
+        ShowDefaultLook();
 
-        // Section 1: Desktop & System
-        TxtSection1Title.Text = LocalizationService.T("General_SectionTitle");
-        TxtSection1Subtitle.Text = LocalizationService.T("General_SectionDesc");
-        TxtAppLangTitle.Text = LocalizationService.T("General_AppLangTitle");
-        TxtAppLangDesc.Text = LocalizationService.T("General_AppLangDesc");
-        TxtStartupTitle.Text = LocalizationService.T("General_StartupTitle");
-        TxtStartupDesc.Text = LocalizationService.T("General_StartupDesc");
-        TxtDesktopStuckTitle.Text = LocalizationService.T("General_DesktopStuckTitle");
-        TxtDesktopStuckDesc.Text = LocalizationService.T("General_DesktopStuckDesc");
-        TxtSyncTitle.Text = LocalizationService.T("Sync_Title");
-        TxtSyncDesc.Text = LocalizationService.T("Sync_Desc");
-        TxtChooseSyncFolder.Text = LocalizationService.T("Sync_Choose");
-        TxtSyncOff.Text = LocalizationService.T("Sync_TurnOff");
+        ShowPageTitle();
         UpdateSyncCard();
-        TxtLivingThemesTitle.Text = LocalizationService.T("Appearance_LivingTitle");
-        TxtLivingThemesDesc.Text = LocalizationService.T("Appearance_LivingDesc");
-        TxtTransparencyTitle.Text = LocalizationService.T("General_TransparencyTitle");
-        TxtTransparencyDesc.Text = LocalizationService.T("General_TransparencyDesc");
-        TxtUnfocusedOpacityTitle.Text = LocalizationService.T("General_UnfocusedOpacityTitle");
-        TxtUnfocusedOpacityDesc.Text = LocalizationService.T("General_UnfocusedOpacityDesc");
-
-        // Section 2: Note Appearance
-        TxtSection2Title.Text = LocalizationService.T("Appearance_SectionTitle");
-        TxtSection2Subtitle.Text = LocalizationService.T("Appearance_SectionDesc");
-        TxtDefaultColorTitle.Text = LocalizationService.T("Appearance_DefaultColorTitle");
-        TxtDefaultColorDesc.Text = LocalizationService.T("Appearance_DefaultColorDesc");
-        TxtDefaultSkinTitle.Text = LocalizationService.T("Appearance_DefaultSkinTitle");
-        TxtDefaultSkinDesc.Text = LocalizationService.T("Appearance_DefaultSkinDesc");
-        TxtSkinFontsTitle.Text = LocalizationService.T("Appearance_SkinFontsTitle");
-        TxtSkinFontsDesc.Text = LocalizationService.T("Appearance_SkinFontsDesc");
-        if (CmbDefaultSkin.Items.Count > 0)
-        {
-            bool wasSuppressed = _suppressEvents;
-            _suppressEvents = true;
-            PopulateSkinCombo(CmbDefaultSkin.SelectedValue as string);
-            _suppressEvents = wasSuppressed;
-        }
-        TxtQuickSwatchesTitle.Text = LocalizationService.T("Appearance_QuickSwatches");
-        TxtDefaultFontSizeTitle.Text = LocalizationService.T("Appearance_DefaultFontSizeTitle");
-        if (CmbDefaultFontSize.Items.Count > 0)
-        {
-            bool wasSuppressed = _suppressEvents;
-            _suppressEvents = true;
-            int selected = CmbDefaultFontSize.SelectedIndex;
-            CmbDefaultFontSize.ItemsSource = FontSizeChoices.Select(size => LocalizationService.T($"FontSize_{size}")).ToList();
-            CmbDefaultFontSize.SelectedIndex = selected;
-            _suppressEvents = wasSuppressed;
-        }
-        TxtDefaultFontSizeDesc.Text = LocalizationService.T("Appearance_DefaultFontSizeDesc");
-        TxtLivePreviewTitle.Text = LocalizationService.T("Appearance_LivePreview");
-        PreviewNoteTitle.Text = LocalizationService.T("Appearance_PreviewTitle");
-        TxtPreviewPinned.Text = LocalizationService.T("Appearance_PreviewPinned");
-        PreviewNoteBody.Text = LocalizationService.T("Appearance_PreviewBody");
-
-        // Section 3: Global Hotkeys
-        TxtSection3Title.Text = LocalizationService.T("Hotkeys_SectionTitle");
-        TxtSection3Subtitle.Text = LocalizationService.T("Hotkeys_SectionDesc");
-        TxtHotkeysToggleTitle.Text = LocalizationService.T("Hotkeys_ToggleTitle");
-        TxtHotkeysToggleDesc.Text = LocalizationService.T("Hotkeys_ToggleDesc");
-        TxtActiveShortcutsTitle.Text = LocalizationService.T("Hotkeys_ActiveShortcuts");
-        TxtShortcut1Title.Text = LocalizationService.T("Hotkeys_NewNote");
-        TxtShortcut1Desc.Text = LocalizationService.T("Hotkeys_NewNoteDesc");
-        TxtShortcutFrontTitle.Text = LocalizationService.T("Hotkeys_BringFront");
-        TxtShortcutFrontDesc.Text = LocalizationService.T("Hotkeys_BringFrontDesc");
-        TxtShortcut3Title.Text = LocalizationService.T("Hotkeys_ToggleNotes");
-        TxtShortcut3Desc.Text = LocalizationService.T("Hotkeys_ToggleNotesDesc");
-
-        // Section 4: Text Proofing
-        TxtSection4Title.Text = LocalizationService.T("Proofing_SectionTitle");
-        TxtSection4Subtitle.Text = LocalizationService.T("Proofing_SectionDesc");
-        TxtSpellCheckTitle.Text = LocalizationService.T("Proofing_SpellCheckTitle");
-        TxtSpellCheckDesc.Text = LocalizationService.T("Proofing_SpellCheckDesc");
-        TxtProofingDictTitle.Text = LocalizationService.T("Proofing_DictTitle");
-        TxtProofingDictDesc.Text = LocalizationService.T("Proofing_DictDesc");
-        TxtWindowsDictNotice.Text = LocalizationService.T("Proofing_WindowsDictNotice");
-        TxtAutocorrectTitle.Text = LocalizationService.T("Proofing_AutocorrectTitle");
-        TxtAutocorrectDesc.Text = LocalizationService.T("Proofing_AutocorrectDesc");
-        TxtAutoCapTitle.Text = LocalizationService.T("Proofing_AutoCapTitle");
-        TxtAutoCapDesc.Text = LocalizationService.T("Proofing_AutoCapDesc");
-        TxtSmartSymbolsTitle.Text = LocalizationService.T("Proofing_SmartSymbolsTitle");
-        TxtSmartSymbolsDesc.Text = LocalizationService.T("Proofing_SmartSymbolsDesc");
-        TxtCustomRulesBtnTitle.Text = LocalizationService.T("Proofing_CustomRulesBtn");
-        TxtCustomRulesBtnDesc.Text = LocalizationService.T("Proofing_CustomRulesDesc");
-
-        // Section 5: Trash & Recovery
-        TxtSection5Title.Text = LocalizationService.T("Trash_SectionTitle");
-        TxtSection5Subtitle.Text = LocalizationService.T("Trash_SectionDesc");
-        TxtRetentionTitle.Text = LocalizationService.T("Trash_RetentionTitle");
-        TxtRetentionDesc.Text = LocalizationService.T("Trash_RetentionDesc");
-        TxtTrashActionsTitle.Text = LocalizationService.T("Trash_ActionsTitle");
-        TxtOpenTrashBtn.Text = LocalizationService.T("Trash_OpenExplorerBtn");
-        TxtEmptyTrashBtn.Text = LocalizationService.T("Trash_EmptyBtn");
-
-        // Section 6: Memory & Performance
-        TxtSection6Title.Text = LocalizationService.T("Perf_SectionTitle");
-        TxtSection6Subtitle.Text = LocalizationService.T("Perf_SectionDesc");
-        TxtAutoTrimTitle.Text = LocalizationService.T("Perf_AutoTrimTitle");
-        TxtAutoTrimDesc.Text = LocalizationService.T("Perf_AutoTrimDesc");
-        TxtWorkingSetTitle.Text = LocalizationService.T("Perf_WorkingSetTitle");
-        TxtWorkingSetDesc.Text = LocalizationService.T("Perf_WorkingSetDesc");
-        TxtTrimRamBtn.Text = LocalizationService.T("Perf_TrimNowBtn");
-        TxtHardwareAccelTitle.Text = LocalizationService.T("Perf_HardwareAccelTitle");
-        TxtHardwareAccelDesc.Text = LocalizationService.T("Perf_HardwareAccelDesc");
-        TxtGcTitle.Text = LocalizationService.T("Perf_GcTitle");
-        TxtGcDesc.Text = LocalizationService.T("Perf_GcDesc");
-        TxtZeroRamTitle.Text = LocalizationService.T("Perf_ZeroRamTitle");
-        TxtZeroRamDesc.Text = LocalizationService.T("Perf_ZeroRamDesc");
-
-        // Footer
-        TxtFooterStatus.Text = LocalizationService.T("Status_SaveInstant");
-        TxtBtnCancel.Text = LocalizationService.T("Btn_Cancel");
-        TxtBtnSave.Text = LocalizationService.T("Btn_Save");
-
         UpdateProofingLanguageStatus();
         RefreshTrashStatus();
         RefreshRamStatus();
+    }
+
+    /// <summary>The page's name above it: the same words as in the list on the left.</summary>
+    private void ShowPageTitle()
+    {
+        foreach (var (nav, label) in new[]
+        {
+            (NavGeneral, TxtNavGeneral), (NavAppearance, TxtNavAppearance), (NavHotkeys, TxtNavHotkeys),
+            (NavProofing, TxtNavProofing), (NavTrash, TxtNavTrash), (NavPerformance, TxtNavPerformance),
+        })
+        {
+            if (nav.IsChecked == true) TxtPageTitle.Text = label.Text;
+        }
     }
 
     private void CmbAppLanguage_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -295,13 +267,13 @@ public partial class SettingsDialog : Window
         bool isSupported = TextProofingService.IsLanguageSupported(matched.Code);
         if (isSupported)
         {
-            TxtLanguageStatus.Text = LocalizationService.T("Proofing_StatusSupported", matched.DisplayName);
-            TxtLanguageStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129));
+            TxtLanguageStatus.Text = LocalizationService.T("Proofing_StatusSupported");
+            TxtLanguageStatus.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         }
         else
         {
             TxtLanguageStatus.Text = LocalizationService.T("Proofing_StatusNotSupported", matched.DisplayName);
-            TxtLanguageStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(245, 158, 11));
+            TxtLanguageStatus.SetResourceReference(TextBlock.ForegroundProperty, "NeonAmberGlowBrush");
         }
     }
 
@@ -318,17 +290,19 @@ public partial class SettingsDialog : Window
         PanelTrash.Visibility = tag == "Trash" ? Visibility.Visible : Visibility.Collapsed;
         PanelPerformance.Visibility = tag == "Performance" ? Visibility.Visible : Visibility.Collapsed;
 
-        if (tag == "Appearance")
-        {
-            UpdateLivePreview();
-        }
+        ShowPageTitle();
+        if (tag == "Appearance") ShowDefaultLook();
+    }
+
+    /// <summary>The list of shortcuts fades while they are switched off.</summary>
+    private void ChkHotkeys_Changed(object sender, RoutedEventArgs e)
+    {
+        if (HotkeyList != null) HotkeyList.Opacity = ChkHotkeys.IsChecked == true ? 1.0 : 0.45;
     }
 
     private void ChkUnfocusedTransparency_Click(object sender, RoutedEventArgs e)
     {
-        bool isChecked = ChkUnfocusedTransparency.IsChecked == true;
-        PnlUnfocusedOpacitySlider.Opacity = isChecked ? 1.0 : 0.4;
-        SliderUnfocusedOpacity.IsEnabled = isChecked;
+        PnlUnfocusedOpacitySlider.Visibility = ChkUnfocusedTransparency.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SliderUnfocusedOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -349,8 +323,8 @@ public partial class SettingsDialog : Window
         _skinFontCombos.Clear();
 
         var header = NewFontRowGrid();
-        header.Children.Add(NewFontRowLabel(LocalizationService.T("Appearance_FontTitleColumn"), 1, true));
-        header.Children.Add(NewFontRowLabel(LocalizationService.T("Appearance_FontTextColumn"), 2, true));
+        header.Children.Add(NewFontRowLabel("Appearance_FontTitleColumn", 1, true));
+        header.Children.Add(NewFontRowLabel("Appearance_FontTextColumn", 2, true));
         SkinFontRowsPanel.Children.Add(header);
 
         foreach (var skin in NoteSkin.All)
@@ -358,13 +332,21 @@ public partial class SettingsDialog : Window
             if (skin.TitleFonts.Count == 0 && skin.TextFonts.Count == 0) continue;
 
             var row = NewFontRowGrid();
-            row.Children.Add(NewFontRowLabel(LocalizationService.T(skin.LocalizationKey), 0, false));
+            row.Children.Add(NewFontRowLabel(skin.LocalizationKey, 0, false));
             var title = NewFontCombo(skin.TitleFonts, skin.ResolveTitleFont(s), 1);
             var text = NewFontCombo(skin.TextFonts, skin.ResolveTextFont(s), 2);
             row.Children.Add(title);
             row.Children.Add(text);
             SkinFontRowsPanel.Children.Add(row);
             _skinFontCombos[skin.Key] = (title, text);
+        }
+    }
+
+    private void LocalizeSkinFontRows()
+    {
+        foreach (var label in SkinFontRowsPanel.Children.OfType<Grid>().SelectMany(row => row.Children.OfType<TextBlock>()))
+        {
+            if (label.Tag is string key) label.Text = LocalizationService.T(key);
         }
     }
 
@@ -377,24 +359,24 @@ public partial class SettingsDialog : Window
         return grid;
     }
 
-    private static TextBlock NewFontRowLabel(string text, int column, bool isHeader)
+    private static TextBlock NewFontRowLabel(string textKey, int column, bool isHeader)
     {
         var label = new TextBlock
         {
-            Text = text,
-            FontSize = isHeader ? 11.5 : 13.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = NoteColorTheme.CreateFrozenBrush(isHeader ? "#7888A4" : "#E2E8F0"),
+            Text = LocalizationService.T(textKey),
+            Tag = textKey,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(column == 0 ? 0 : 8, 0, 0, 0)
         };
+        label.SetResourceReference(TextBlock.FontSizeProperty, isHeader ? "FontSizeCaption" : "FontSizeBody");
+        label.SetResourceReference(TextBlock.ForegroundProperty, isHeader ? "TextSecondaryBrush" : "TextPrimaryBrush");
         Grid.SetColumn(label, column);
         return label;
     }
 
     private ComboBox NewFontCombo(IReadOnlyList<SkinFontOption> options, SkinFontOption? selected, int column)
     {
-        var combo = new ComboBox { Height = 36, Margin = new Thickness(8, 0, 0, 0) };
+        var combo = new ComboBox { Height = 34, Margin = new Thickness(8, 0, 0, 0) };
         foreach (var option in options)
         {
             var item = new ComboBoxItem { Content = option.DisplayName, Tag = option.Key, FontFamily = option.Family, FontSize = 15 };
@@ -422,29 +404,42 @@ public partial class SettingsDialog : Window
         return options.Count > 0 ? options[0] : null;
     }
 
-    private void PopulateSkinCombo(string? selectedKey)
+    // ---------------------------------------------------------------- theme and colour of new notes
+
+    private string _defaultThemeKey = NoteSkin.Get(null).Key;
+    private string _defaultColorKey = "";
+    private string? _picturesFor;
+    private int _paintRun;
+
+    internal void SelectDefaultTheme(string key)
     {
-        var items = new List<KeyValuePair<string, string>>();
-        foreach (var skin in NoteSkin.All)
-        {
-            items.Add(new KeyValuePair<string, string>(skin.Key, LocalizationService.T(skin.LocalizationKey)));
-        }
-        CmbDefaultSkin.ItemsSource = items;
-        CmbDefaultSkin.SelectedValue = NoteSkin.Get(selectedKey).Key;
+        _defaultThemeKey = NoteSkin.Get(key).Key;
+        ShowDefaultLook();
     }
 
-    private void ThemeSwatchBtn_Click(object sender, RoutedEventArgs e)
+    internal void SelectDefaultColor(string key)
     {
-        if (sender is Button btn && btn.Tag is string colorKey)
-        {
-            CmbDefaultColor.SelectedItem = colorKey;
-            UpdateLivePreview();
-        }
+        _defaultColorKey = key;
+        ShowDefaultLook();
     }
 
-    private void CmbDefaultColor_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Marks the chosen theme and colour, repaints the theme pictures in that colour and updates the preview.</summary>
+    private void ShowDefaultLook()
     {
-        if (_suppressEvents) return;
+        if (!IsLoaded || PanelAppearance.Visibility != Visibility.Visible) return; // shown when the page is
+        if (DefaultThemeTiles.Children.Count == 0) ThemePickerParts.FillThemes(DefaultThemeTiles, SelectDefaultTheme, pictureScale: 1.3);
+        if (DefaultColorDots.Children.Count == 0) ThemePickerParts.FillColors(DefaultColorDots, SelectDefaultColor);
+        ThemePickerParts.Select(DefaultThemeTiles, _defaultThemeKey);
+        ThemePickerParts.Select(DefaultColorDots, NoteColorTheme.Get(_defaultColorKey).Key);
+        DefaultColorRow.IsEnabled = !NoteSkin.Get(_defaultThemeKey).UsesRunes; // Elden Ring takes its colours from a Great Rune
+        DefaultColorRow.Opacity = DefaultColorRow.IsEnabled ? 1.0 : 0.35;
+
+        if (_picturesFor != _defaultColorKey)
+        {
+            _picturesFor = _defaultColorKey;
+            int run = ++_paintRun;
+            ThemePickerParts.PaintThemes(DefaultThemeTiles, _defaultColorKey, _settingsService.Settings, null, () => run == _paintRun);
+        }
         UpdateLivePreview();
     }
 
@@ -459,9 +454,8 @@ public partial class SettingsDialog : Window
         if (PreviewNoteCard == null || PreviewNoteHeader == null || PreviewNoteTitle == null || PreviewNoteBody == null)
             return;
 
-        string? colorKey = CmbDefaultColor.SelectedItem as string;
-        var skin = NoteSkin.Get(CmbDefaultSkin.SelectedValue as string);
-        var theme = skin.Tint(NoteColorTheme.Get(colorKey));
+        var skin = NoteSkin.Get(_defaultThemeKey);
+        var theme = skin.UsesRunes ? GreatRune.Get(null).Theme : skin.Tint(NoteColorTheme.Get(_defaultColorKey));
 
         PreviewNoteCard.CornerRadius = new CornerRadius(Math.Min(12, skin.CardRadius));
         PreviewNoteCard.BorderThickness = new Thickness(Math.Min(3.5, skin.CardBorder));
@@ -496,23 +490,20 @@ public partial class SettingsDialog : Window
             PreviewNoteHeader.Height = 44;
             var inset = skin.ContentInset;
             PreviewNoteStack.Margin = new Thickness(inset.Left, inset.Top + skin.HeaderTopPad, inset.Right, inset.Bottom + 8);
-            PreviewNoteHost.MinHeight = 170;
+            PreviewNoteHost.Height = 146;
         }
         else
         {
             PreviewNoteHeader.ClearValue(HeightProperty);
             PreviewNoteHeader.BorderThickness = new Thickness(0, 0, 0, 2);
             PreviewNoteStack.Margin = new Thickness(0);
-            PreviewNoteHost.MinHeight = 0;
+            PreviewNoteHost.Height = 146;
         }
         DrawPreviewArt();
         PreviewNoteTitle.Foreground = skin.AccentTitle ? theme.GlowBrush : theme.TextPrimaryBrush;
         PreviewNoteBody.Foreground = theme.TextPrimaryBrush;
-        if (TxtPreviewPinned != null) TxtPreviewPinned.Foreground = theme.TextMutedBrush; // readable on parchment and paper too
-        if (PreviewNoteIcon != null)
-        {
-            PreviewNoteIcon.Foreground = theme.PrimaryBrush;
-        }
+        PreviewPinIcon.Foreground = theme.TextMutedBrush; // readable on parchment and paper too
+        PreviewNoteIcon.Foreground = theme.PrimaryBrush;
 
         PreviewNoteBody.FontSize = SelectedFontSize * (previewTextFont?.Scale ?? 1.0);
     }
@@ -574,6 +565,7 @@ public partial class SettingsDialog : Window
         else if (sync?.LastSync is { } last) status = LocalizationService.T("Sync_Status", last.ToString("t"), sync.OtherDevices);
         else status = "";
         TxtSyncStatus.Text = status;
+        TxtSyncStatus.Visibility = status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private NoteSkin? _previewSkin;
@@ -597,13 +589,14 @@ public partial class SettingsDialog : Window
     {
         int count = _storageService?.GetDeletedNotes().Count ?? 0;
         TxtTrashCount.Text = LocalizationService.T("Trash_CountFormat", count, LocalizationService.PluralSuffix(count));
+        BtnEmptyTrash.IsEnabled = count > 0;
+        BtnEmptyTrash.Opacity = count > 0 ? 1.0 : 0.45;
     }
 
     private void RefreshRamStatus()
     {
         double mb = MemoryOptimizer.GetCurrentMemoryUsageMb();
         TxtRamStatus.Text = LocalizationService.T("Perf_HealthyStatus", mb);
-        TxtRamStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129));
     }
 
     private void BtnOpenTrash_Click(object sender, RoutedEventArgs e)
@@ -613,23 +606,19 @@ public partial class SettingsDialog : Window
 
     private void BtnEmptyTrash_Click(object sender, RoutedEventArgs e)
     {
-        if (_storageService != null)
-        {
-            _storageService.ClearTrash();
-            RefreshTrashStatus();
-            ModernMessageBox.Show(LocalizationService.T("Trash_EmptiedToast"), LocalizationService.T("Trash_SectionTitle"), ModernMessageButtons.OK, ModernMessageIcon.Success, LocalizationService.T("Trash_ActionsTitle"));
-        }
+        int count = _storageService?.GetDeletedNotes().Count ?? 0;
+        if (count == 0) return;
+        var answer = ModernMessageBox.Show(LocalizationService.T("Trash_ConfirmText"), "SmartNotes", ModernMessageButtons.OKCancel, ModernMessageIcon.Warning,
+            LocalizationService.T("Trash_ConfirmTitle", count, LocalizationService.PluralSuffix(count)), this, LocalizationService.T("Trash_ConfirmBtn"));
+        if (answer != MessageBoxResult.OK) return;
+        _storageService!.ClearTrash();
+        RefreshTrashStatus();
     }
 
     private void BtnOptimizeRam_Click(object sender, RoutedEventArgs e)
     {
         var (before, after, freed) = MemoryOptimizer.TrimMemory();
         TxtRamStatus.Text = LocalizationService.T("Perf_TrimmedStatus", after, freed);
-        TxtRamStatus.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129));
-        if (BtnOptimizeRam.Content is StackPanel sp && sp.Children.OfType<TextBlock>().FirstOrDefault() is TextBlock tb)
-        {
-            tb.Text = LocalizationService.T("Perf_TrimmedBtn");
-        }
     }
 
     private void BtnOpenCustomRules_Click(object sender, RoutedEventArgs e)
@@ -704,15 +693,8 @@ public partial class SettingsDialog : Window
             }
         }
 
-        if (CmbDefaultColor.SelectedItem is string color)
-        {
-            s.DefaultColorKey = color;
-        }
-
-        if (CmbDefaultSkin.SelectedValue is string skinKey)
-        {
-            s.DefaultSkinKey = skinKey;
-        }
+        s.DefaultColorKey = _defaultColorKey;
+        s.DefaultSkinKey = _defaultThemeKey;
 
         foreach (var pair in _skinFontCombos)
         {

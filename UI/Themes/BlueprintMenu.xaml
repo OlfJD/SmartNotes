@@ -39,7 +39,7 @@
 
     <!-- Rows -->
     <SolidColorBrush x:Key="MenuItemTextBrush" Color="#F2F8FF" po:Freeze="True"/>
-    <FontFamily x:Key="MenuItemFont">pack://application:,,,/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
+    <FontFamily x:Key="MenuItemFont">/SmartNotes;component/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
     <FontWeight x:Key="MenuItemFontWeight">Normal</FontWeight>
     <sys:Double x:Key="MenuItemFontSize">13.5</sys:Double>
     <CornerRadius x:Key="MenuItemRadius">0</CornerRadius>
@@ -55,11 +55,13 @@
 
     <!-- Popup text -->
     <SolidColorBrush x:Key="MenuHeaderBrush" Color="#BFDCF7" po:Freeze="True"/>
-    <FontFamily x:Key="MenuHeaderFont">pack://application:,,,/Assets/Fonts/#Chakra Petch, Segoe UI</FontFamily>
+    <FontFamily x:Key="MenuHeaderFont">/SmartNotes;component/Assets/Fonts/#Chakra Petch, Segoe UI</FontFamily>
     <sys:Double x:Key="MenuHeaderFontSize">12</sys:Double>
+    <FontWeight x:Key="MenuHeaderFontWeight">SemiBold</FontWeight>
+    <FontWeight x:Key="MenuStrongFontWeight">Normal</FontWeight>
     <SolidColorBrush x:Key="MenuLabelBrush" Color="#F2F8FF" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuLabelMutedBrush" Color="#9FC0E3" po:Freeze="True"/>
-    <FontFamily x:Key="MenuLabelFont">pack://application:,,,/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
+    <FontFamily x:Key="MenuLabelFont">/SmartNotes;component/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
     <sys:Double x:Key="MenuLabelFontSize">13</sys:Double>
 
     <!-- Popup controls -->
@@ -69,7 +71,7 @@
     <SolidColorBrush x:Key="MenuChoiceSelectedBrush" Color="#F2F8FF" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuChoiceSelectedBgBrush" Color="#26E6F3FF" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuChoiceSelectedTextBrush" Color="#FFFFFF" po:Freeze="True"/>
-    <FontFamily x:Key="MenuChoiceFont">pack://application:,,,/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
+    <FontFamily x:Key="MenuChoiceFont">/SmartNotes;component/Assets/Fonts/#Share Tech Mono, Consolas</FontFamily>
     <CornerRadius x:Key="MenuChoiceRadius">0</CornerRadius>
     <SolidColorBrush x:Key="MenuSliderTrackBrush" Color="#0E2E52" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuSliderFillBrush" Color="#E6F3FF" po:Freeze="True"/>

@@ -65,13 +65,6 @@ public partial class StickyNoteWindow : Window
     private ObservableCollection<TodoCheckItem> _checklistItems = new();
     private ObservableCollection<CopySnippetItem> _copyItems = new();
 
-    private double _currentHue = 25.0; // 0 to 360
-    private double _currentSat = 0.90; // 0 to 1
-    private double _currentVal = 0.95; // 0 to 1
-    private bool _isDraggingSatVal = false;
-    private bool _isDraggingHue = false;
-    private bool _suppressHexChanged = false;
-    private bool _suppressTransparencyEvents = false;
 
     private readonly bool _startInForeground;
 
@@ -151,6 +144,13 @@ public partial class StickyNoteWindow : Window
         {
             LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
             _saveRetryTimer?.Stop();
+            // a running timer keeps the closed window in memory and goes on repainting it
+            _savedStatusResetTimer?.Stop();
+            _titleArtTimer?.Stop();
+            _cursorTimer?.Stop();
+            _shootingStarTimer?.Stop();
+            _hoverCheck?.Stop();
+            _seaClock?.Stop();
         };
     }
 
@@ -199,28 +199,7 @@ public partial class StickyNoteWindow : Window
         if (BtnSketchEraser != null) BtnSketchEraser.ToolTip = LocalizationService.T("Tooltip_SketchEraser");
         if (BtnSketchClear != null) BtnSketchClear.ToolTip = LocalizationService.T("Tooltip_SketchClear");
 
-        if (TxtNoteStyleHeader != null) TxtNoteStyleHeader.Text = LocalizationService.T("ColorPopup_NoteStyle");
-        BuildSkinButtons();
-        if (TxtQuickNeonThemes != null) TxtQuickNeonThemes.Text = LocalizationService.T("ColorPopup_QuickThemes");
-        if (TxtGreatRunesHeader != null) TxtGreatRunesHeader.Text = LocalizationService.T("ColorPopup_GreatRunes");
-        if (RuneButtonsGrid != null) RuneButtonsGrid.Children.Clear(); // rebuilt with localized tooltips on next open
-        if (TxtEmblemHeader != null && Emblems.For(_currentSkin) is { } emblemSet) TxtEmblemHeader.Text = LocalizationService.T(emblemSet.HeaderKey);
-        if (TxtCustomPaletteCanvas != null) TxtCustomPaletteCanvas.Text = LocalizationService.T("ColorPopup_CustomCanvas");
-        if (BtnApplyCustomColor != null) BtnApplyCustomColor.Content = LocalizationService.T("ColorPopup_Apply");
-        if (TxtTransparencyDimming != null) TxtTransparencyDimming.Text = LocalizationService.T("ColorPopup_TransparencyDimming");
-        if (TxtNoteOpacityHeader != null) TxtNoteOpacityHeader.Text = LocalizationService.T("ColorPopup_NoteOpacity");
-        if (TxtDimWhenUnfocusedHeader != null) TxtDimWhenUnfocusedHeader.Text = LocalizationService.T("ColorPopup_DimUnfocused");
-        if (TxtUnfocusedOpacityHeader != null) TxtUnfocusedOpacityHeader.Text = LocalizationService.T("ColorPopup_UnfocusedOpacity");
-
-        if (BtnSwatchAmber != null) BtnSwatchAmber.ToolTip = LocalizationService.T("Theme_Amber");
-        if (BtnSwatchEmerald != null) BtnSwatchEmerald.ToolTip = LocalizationService.T("Theme_Emerald");
-        if (BtnSwatchViolet != null) BtnSwatchViolet.ToolTip = LocalizationService.T("Theme_Violet");
-        if (BtnSwatchCyan != null) BtnSwatchCyan.ToolTip = LocalizationService.T("Theme_Cyan");
-        if (BtnSwatchRose != null) BtnSwatchRose.ToolTip = LocalizationService.T("Theme_Rose");
-        if (BtnSwatchObsidian != null) BtnSwatchObsidian.ToolTip = LocalizationService.T("Theme_Obsidian");
-        if (BtnSwatchGold != null) BtnSwatchGold.ToolTip = LocalizationService.T("Theme_Gold");
-        if (BtnSwatchMint != null) BtnSwatchMint.ToolTip = LocalizationService.T("Theme_Mint");
-
+        LocalizePicker();
         if (TxtLockedBadge != null) TxtLockedBadge.Text = LocalizationService.T("Status_Locked");
 
         // tooltips of the checklist / copy rows (their templates refer to these resources)
@@ -636,211 +615,6 @@ public partial class StickyNoteWindow : Window
         }
     }
 
-    /// <summary>Fills the "Note Style" picker in the palette popup with one button per skin.</summary>
-    private void BuildSkinButtons()
-    {
-        if (SkinButtonsGrid == null) return;
-        SkinButtonsGrid.Children.Clear();
-        foreach (var skin in NoteSkin.All)
-        {
-            var button = new Button
-            {
-                Padding = new Thickness(2, 6, 2, 6),
-                Margin = new Thickness(2),
-                Tag = skin.Key,
-                Content = new TextBlock { Text = LocalizationService.T(skin.LocalizationKey), FontSize = 11.5, FontWeight = FontWeights.SemiBold }
-            };
-            button.SetResourceReference(StyleProperty, "PopupChoiceButtonStyle"); // skin-specific in themed popups
-            button.Click += SkinButton_Click;
-            SkinButtonsGrid.Children.Add(button);
-        }
-        UpdateSkinButtons();
-    }
-
-    /// <summary>Fills the "Great Runes" picker (rune skins only) with one rendered rune per button.</summary>
-    private void BuildRuneButtons()
-    {
-        if (RuneButtonsGrid == null) return;
-        RuneButtonsGrid.Children.Clear();
-        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        string lang = LocalizationService.Instance.CurrentLanguage;
-        foreach (var rune in GreatRune.All)
-        {
-            // 5 columns in the 220 px popup leave 44 px per button: 38 px tile + 2 px margin each side.
-            // The rune is drawn into the tile's full inner area, so nothing is clipped.
-            var image = new System.Windows.Controls.Image
-            {
-                Source = RuneArt.Render(rune.Key, (int)Math.Round(35 * Math.Max(1, dpi))),
-                Width = 35,
-                Height = 35,
-                Stretch = Stretch.Uniform
-            };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-            var tile = new Border
-            {
-                Width = 38,
-                Height = 38,
-                CornerRadius = new CornerRadius(1), // square, like the Grace menu frame
-                Background = NoteColorTheme.CreateFrozenBrush("#0A0A07"),
-                BorderThickness = new Thickness(1.5),
-                Child = image
-            };
-            var button = new Button
-            {
-                Style = TryFindResource("IconButton") as Style,
-                Padding = new Thickness(0),
-                Margin = new Thickness(2),
-                Tag = rune.Key,
-                ToolTip = rune.DisplayName(lang),
-                Content = tile
-            };
-            button.Click += RuneButton_Click;
-            RuneButtonsGrid.Children.Add(button);
-        }
-        UpdateRuneButtons();
-    }
-
-    private void UpdateRuneButtons()
-    {
-        if (RuneButtonsGrid == null) return;
-        var idle = RuneButtonsGrid.TryFindResource("MenuTileIdleBrush") as Brush ?? NoteColorTheme.CreateFrozenBrush("#2A2B21");
-        var selectedBrush = GreatRune.Get(_note.RuneKey).Theme.GlowBrush;
-        foreach (var child in RuneButtonsGrid.Children)
-        {
-            if (child is Button { Content: Border tile } btn)
-            {
-                bool selected = string.Equals(btn.Tag as string, _note.RuneKey, StringComparison.OrdinalIgnoreCase);
-                tile.BorderBrush = selected ? selectedBrush : idle;
-            }
-        }
-    }
-
-    /// <summary>Rune skins pick a Great Rune instead of a colour, so the colour section is swapped out.</summary>
-    private void UpdateColorPopupSections()
-    {
-        if (RuneSection == null || ColorSection == null) return;
-        bool runes = _currentSkin.UsesRunes;
-        RuneSection.Visibility = runes ? Visibility.Visible : Visibility.Collapsed;
-        ColorSection.Visibility = runes ? Visibility.Collapsed : Visibility.Visible;
-        if (runes)
-        {
-            if (RuneButtonsGrid.Children.Count == 0) BuildRuneButtons();
-            else UpdateRuneButtons();
-        }
-
-        var emblems = Emblems.For(_currentSkin);
-        if (EmblemSection != null) EmblemSection.Visibility = emblems != null ? Visibility.Visible : Visibility.Collapsed;
-        if (emblems != null) BuildEmblemButtons(emblems); // tiles are tinted with the note colour, so rebuilt each time
-    }
-
-    /// <summary>Fills the emblem picker (Astral: constellations, Deep Sea: creatures): Automatic, then one tile each.</summary>
-    private void BuildEmblemButtons(EmblemSet emblems)
-    {
-        if (EmblemButtonsGrid == null) return;
-        EmblemButtonsGrid.Children.Clear();
-        if (TxtEmblemHeader != null) TxtEmblemHeader.Text = LocalizationService.T(emblems.HeaderKey);
-        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        string lang = LocalizationService.Instance.CurrentLanguage;
-        var glow = _currentTheme.GlowBrush.Color;
-        var keys = new List<string> { "" };
-        keys.AddRange(emblems.Keys);
-        foreach (var key in keys)
-        {
-            // 6 columns in the 220 px popup leave ~36 px per button: 32 px tile + 2 px margin each side.
-            var image = new System.Windows.Controls.Image
-            {
-                Source = emblems.RenderTile(key, (int)Math.Round(29 * Math.Max(1, dpi)), glow),
-                Width = 29,
-                Height = 29,
-                Stretch = Stretch.Uniform
-            };
-            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-            var tile = new Border
-            {
-                Width = 32,
-                Height = 32,
-                CornerRadius = new CornerRadius(2),
-                BorderThickness = new Thickness(1.5),
-                Child = image
-            };
-            var button = new Button
-            {
-                Style = TryFindResource("IconButton") as Style,
-                Padding = new Thickness(0),
-                Margin = new Thickness(2),
-                Tag = key,
-                ToolTip = key.Length == 0 ? LocalizationService.T("Constellation_Auto") : emblems.DisplayName(key, lang),
-                Content = tile
-            };
-            button.Click += EmblemButton_Click;
-            EmblemButtonsGrid.Children.Add(button);
-        }
-        UpdateEmblemButtons();
-    }
-
-    private void UpdateEmblemButtons()
-    {
-        if (EmblemButtonsGrid == null) return;
-        var idle = EmblemButtonsGrid.TryFindResource("MenuTileIdleBrush") as Brush ?? NoteColorTheme.CreateFrozenBrush("#2A3752");
-        string current = _note.GetEmblem(_currentSkin.Key);
-        foreach (var child in EmblemButtonsGrid.Children)
-        {
-            if (child is Button { Content: Border tile } btn)
-            {
-                bool selected = string.Equals(btn.Tag as string, current, StringComparison.OrdinalIgnoreCase);
-                tile.BorderBrush = selected ? _currentTheme.GlowBrush : idle;
-            }
-        }
-    }
-
-    private void EmblemButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button btn && btn.Tag is string key)
-        {
-            _note.SetEmblem(_currentSkin.Key, key);
-            UpdateEmblemButtons();
-            UpdateSkinGeometry();
-            RequestSave(isTyping: false);
-        }
-    }
-
-    private void RuneButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button btn && btn.Tag is string runeKey)
-        {
-            ApplyRune(runeKey);
-            UpdateRuneButtons();
-            ColorPopup.IsOpen = false;
-            RequestSave(isTyping: false);
-        }
-    }
-
-    private void UpdateSkinButtons()
-    {
-        if (SkinButtonsGrid == null) return;
-        // Default menus: idle frame + the app accent; themed popups (SkinMenus) bring their own pair.
-        bool themed = SkinMenus.For(_currentSkin) != null;
-        var idle = SkinButtonsGrid.TryFindResource("MenuChoiceIdleBrush") as Brush ?? NoteColorTheme.CreateFrozenBrush("#2A3752");
-        var selectedBrush = themed ? SkinButtonsGrid.TryFindResource("MenuChoiceSelectedBrush") as Brush ?? AccentChromeBrush : AccentChromeBrush;
-        foreach (var child in SkinButtonsGrid.Children)
-        {
-            if (child is not Button btn) continue;
-            bool selected = string.Equals(btn.Tag as string, _currentSkin.Key, StringComparison.Ordinal);
-            btn.BorderBrush = selected ? selectedBrush : idle;
-            // themed skins can also fill the selected choice (Cyberpunk: yellow with black text)
-            if (themed && selected)
-            {
-                btn.SetResourceReference(BackgroundProperty, "MenuChoiceSelectedBgBrush");
-                btn.SetResourceReference(ForegroundProperty, "MenuChoiceSelectedTextBrush");
-            }
-            else
-            {
-                btn.ClearValue(BackgroundProperty);
-                btn.ClearValue(ForegroundProperty);
-            }
-        }
-    }
-
     public void UpdateViewMode(NoteViewMode mode)
     {
         _note.ViewMode = mode;
@@ -1017,7 +791,7 @@ public partial class StickyNoteWindow : Window
             ReminderBanner.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             top = ReminderBanner.DesiredSize.Height + 8;
         }
-        foreach (var container in new FrameworkElement[] { TextModeContainer, ChecklistModeContainer, CopyModeContainer })
+        foreach (var container in new FrameworkElement[] { TextModeContainer, ChecklistModeContainer, CopyModeContainer, SketchModeContainer })
         {
             container.Margin = new Thickness(0, top, 0, 0);
         }
@@ -1110,11 +884,12 @@ public partial class StickyNoteWindow : Window
         StreakBadge.ToolTip = LocalizationService.T("Tooltip_Streak", DayStartText, streak);
     }
 
-    /// <summary>Called by the app's clock: day names in the footer change at midnight.</summary>
+    /// <summary>Called by the app's clock: "5m ago" grows older, and day names in the footer change at midnight.</summary>
     public void RefreshTimeBadges()
     {
         UpdateReminderBadge();
         UpdateStreakBadge();
+        UpdateModifiedTime();
     }
 
     private string LinkedAppDisplayName => string.IsNullOrWhiteSpace(_note.LinkedAppName)
@@ -1248,7 +1023,7 @@ public partial class StickyNoteWindow : Window
         }
         else
         {
-            TxtModifiedTime.Text = _note.ModifiedAt.ToString("MMM d");
+            TxtModifiedTime.Text = ReminderText.Day(_note.ModifiedAt, DateTime.Now);
         }
     }
 
@@ -1703,38 +1478,16 @@ public partial class StickyNoteWindow : Window
     // Header Action Buttons
     private void BtnNewNote_Click(object sender, RoutedEventArgs e)
     {
-        // Smart placement: spawn docked to the right of current note
-        double screenRight = SystemParameters.WorkArea.Right;
-        double screenBottom = SystemParameters.WorkArea.Bottom;
-
-        double targetX = Left + Width + 14;
-        double targetY = Top;
-
-        // If it goes off-screen to the right, place to the left or cascade downward
-        if (targetX + Width > screenRight)
-        {
-            if (Left - Width - 14 >= SystemParameters.WorkArea.Left)
-            {
-                targetX = Left - Width - 14;
-            }
-            else
-            {
-                targetX = Math.Max(SystemParameters.WorkArea.Left + 20, Left + 30);
-                targetY = Top + 35;
-                if (targetY + Height > screenBottom)
-                {
-                    targetY = Math.Max(SystemParameters.WorkArea.Top + 20, Top - 35);
-                }
-            }
-        }
+        // beside this note, on the same screen
+        var place = ScreenPlacement.Beside(new Rect(Left, Top, Width, Height), ScreenWorkArea(), gap: 14);
 
         var newNote = new NoteItem
         {
             Id = Guid.NewGuid(),
             Title = "",
             Content = "",
-            X = targetX,
-            Y = targetY,
+            X = place.X,
+            Y = place.Y,
             Width = Width,
             Height = Height,
             ColorKey = _note.ColorKey,
@@ -1751,292 +1504,21 @@ public partial class StickyNoteWindow : Window
         _onSpawnNewNote(newNote);
     }
 
+    /// <summary>The work area (without the taskbar) of the screen this note is on, in the units of Left and Top.</summary>
+    public Rect ScreenWorkArea()
+    {
+        var me = GetWindowScreenRect();
+        var dpi = VisualTreeHelper.GetDpi(this);
+        return ScreenPlacement.AreaAt(me.left + me.Width / 2, me.top + me.Height / 2, ScreenPlacement.WorkAreas()) is { } area
+            ? new Rect(area.left / dpi.DpiScaleX, area.top / dpi.DpiScaleY, area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY)
+            : SystemParameters.WorkArea;
+    }
+
     private void BtnPinMode_Click(object sender, RoutedEventArgs e)
     {
         var nextMode = _note.PinMode == NotePinMode.DesktopStuck ? NotePinMode.AlwaysOnTop : NotePinMode.DesktopStuck;
         UpdatePinModeUI(nextMode);
         RequestSave();
-    }
-
-    private void BtnColorPicker_Click(object sender, RoutedEventArgs e)
-    {
-        ColorPopup.IsOpen = !ColorPopup.IsOpen;
-    }
-
-    private void ColorPopup_Opened(object? sender, EventArgs e)
-    {
-        // Parse current theme into HSV
-        UpdateSkinButtons();
-        UpdateColorPopupSections();
-
-        var theme = NoteColorTheme.Get(_note.ColorKey);
-        try
-        {
-            var color = (Color)ColorConverter.ConvertFromString(theme.PrimaryHex);
-            RgbToHsv(color, out _currentHue, out _currentSat, out _currentVal);
-        }
-        catch
-        {
-            _currentHue = 25.0;
-            _currentSat = 0.90;
-            _currentVal = 0.95;
-        }
-
-        _suppressTransparencyEvents = true;
-        try
-        {
-            if (SliderActiveOpacity != null)
-            {
-                SliderActiveOpacity.Value = Math.Round(_userConfiguredOpacity * 100);
-            }
-            if (TxtActiveOpacityPercent != null)
-            {
-                TxtActiveOpacityPercent.Text = $"{(int)Math.Round(_userConfiguredOpacity * 100)}%";
-            }
-            if (ChkUnfocusedDim != null)
-            {
-                ChkUnfocusedDim.IsChecked = _settingsService.Settings.EnableUnfocusedTransparency;
-            }
-            if (SliderUnfocusedOpacity != null)
-            {
-                SliderUnfocusedOpacity.Value = Math.Round(_settingsService.Settings.UnfocusedOpacity * 100);
-                SliderUnfocusedOpacity.IsEnabled = _settingsService.Settings.EnableUnfocusedTransparency;
-            }
-            if (TxtUnfocusedOpacityPercent != null)
-            {
-                TxtUnfocusedOpacityPercent.Text = $"{(int)Math.Round(_settingsService.Settings.UnfocusedOpacity * 100)}%";
-            }
-            if (UnfocusedOpacityControlsPanel != null)
-            {
-                UnfocusedOpacityControlsPanel.Opacity = _settingsService.Settings.EnableUnfocusedTransparency ? 1.0 : 0.4;
-            }
-        }
-        finally
-        {
-            _suppressTransparencyEvents = false;
-        }
-
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-        {
-            UpdateSatValDisplay();
-            UpdateHueDisplay();
-            UpdateColorFromHsv();
-        });
-    }
-
-    private void SkinButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button btn && btn.Tag is string skinKey)
-        {
-            ApplySkin(skinKey);
-            UpdateSkinButtons();
-            UpdateColorPopupSections();
-            RequestSave(isTyping: false);
-        }
-    }
-
-    private void ColorSwatch_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button btn && btn.Tag is string colorKey)
-        {
-            ApplyTheme(colorKey);
-            ColorPopup.IsOpen = false;
-            RequestSave(isTyping: false);
-        }
-    }
-
-    // 2D Saturation / Value Picker Events
-    private void SatValPicker_MouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.LeftButton == MouseButtonState.Pressed)
-        {
-            _isDraggingSatVal = true;
-            SatValPickerGrid.CaptureMouse();
-            UpdateSatValFromPoint(e.GetPosition(SatValPickerGrid));
-        }
-    }
-
-    private void SatValPicker_MouseMove(object sender, MouseEventArgs e)
-    {
-        if (_isDraggingSatVal && e.LeftButton == MouseButtonState.Pressed)
-        {
-            UpdateSatValFromPoint(e.GetPosition(SatValPickerGrid));
-        }
-    }
-
-    private void SatValPicker_MouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (_isDraggingSatVal)
-        {
-            _isDraggingSatVal = false;
-            SatValPickerGrid.ReleaseMouseCapture();
-        }
-    }
-
-    private void UpdateSatValFromPoint(Point p)
-    {
-        double w = Math.Max(1, SatValPickerGrid.ActualWidth);
-        double h = Math.Max(1, SatValPickerGrid.ActualHeight);
-
-        _currentSat = Math.Clamp(p.X / w, 0.0, 1.0);
-        _currentVal = Math.Clamp(1.0 - (p.Y / h), 0.0, 1.0);
-
-        UpdateSatValDisplay();
-        UpdateColorFromHsv();
-    }
-
-    private void UpdateSatValDisplay()
-    {
-        double w = Math.Max(1, SatValPickerGrid.ActualWidth);
-        double h = Math.Max(1, SatValPickerGrid.ActualHeight);
-
-        Canvas.SetLeft(SatValThumb, _currentSat * w);
-        Canvas.SetTop(SatValThumb, (1.0 - _currentVal) * h);
-
-        var pureHueColor = HsvToRgb(_currentHue, 1.0, 1.0);
-        HueBaseRect.Fill = new SolidColorBrush(pureHueColor);
-    }
-
-    // Hue Bar Events
-    private void HueBar_MouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.LeftButton == MouseButtonState.Pressed)
-        {
-            _isDraggingHue = true;
-            HueBarGrid.CaptureMouse();
-            UpdateHueFromPoint(e.GetPosition(HueBarGrid));
-        }
-    }
-
-    private void HueBar_MouseMove(object sender, MouseEventArgs e)
-    {
-        if (_isDraggingHue && e.LeftButton == MouseButtonState.Pressed)
-        {
-            UpdateHueFromPoint(e.GetPosition(HueBarGrid));
-        }
-    }
-
-    private void HueBar_MouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (_isDraggingHue)
-        {
-            _isDraggingHue = false;
-            HueBarGrid.ReleaseMouseCapture();
-        }
-    }
-
-    private void UpdateHueFromPoint(Point p)
-    {
-        double w = Math.Max(1, HueBarGrid.ActualWidth);
-        double ratio = Math.Clamp(p.X / w, 0.0, 1.0);
-        _currentHue = ratio * 360.0;
-        if (_currentHue >= 360.0) _currentHue = 0.0;
-
-        UpdateHueDisplay();
-        UpdateSatValDisplay();
-        UpdateColorFromHsv();
-    }
-
-    private void UpdateHueDisplay()
-    {
-        double w = Math.Max(1, HueBarGrid.ActualWidth);
-        Canvas.SetLeft(HueThumb, (_currentHue / 360.0) * w);
-    }
-
-    private void UpdateColorFromHsv()
-    {
-        var color = HsvToRgb(_currentHue, _currentSat, _currentVal);
-        string hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
-
-        _suppressHexChanged = true;
-        if (TxtCustomHex != null) TxtCustomHex.Text = hex;
-        _suppressHexChanged = false;
-
-        if (CustomColorPreview != null)
-        {
-            CustomColorPreview.Background = new SolidColorBrush(color);
-        }
-    }
-
-    private void TxtCustomHex_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_suppressHexChanged || CustomColorPreview == null || TxtCustomHex == null) return;
-        string hex = TxtCustomHex.Text.Trim();
-        if (!hex.StartsWith("#")) hex = "#" + hex;
-        if (hex.Length == 7)
-        {
-            try
-            {
-                var color = (Color)ColorConverter.ConvertFromString(hex);
-                CustomColorPreview.Background = new SolidColorBrush(color);
-                RgbToHsv(color, out _currentHue, out _currentSat, out _currentVal);
-                UpdateSatValDisplay();
-                UpdateHueDisplay();
-            }
-            catch { }
-        }
-    }
-
-    private void BtnApplyCustomColor_Click(object sender, RoutedEventArgs e)
-    {
-        string hex = TxtCustomHex.Text.Trim();
-        if (!hex.StartsWith("#")) hex = "#" + hex;
-        ApplyTheme(hex);
-        ColorPopup.IsOpen = false;
-        RequestSave(isTyping: false);
-    }
-
-    private static Color HsvToRgb(double hue, double saturation, double value)
-    {
-        int hi = Convert.ToInt32(Math.Floor(hue / 60)) % 6;
-        double f = hue / 60 - Math.Floor(hue / 60);
-
-        value = value * 255;
-        byte v = Convert.ToByte(Math.Clamp(value, 0, 255));
-        byte p = Convert.ToByte(Math.Clamp(value * (1 - saturation), 0, 255));
-        byte q = Convert.ToByte(Math.Clamp(value * (1 - f * saturation), 0, 255));
-        byte t = Convert.ToByte(Math.Clamp(value * (1 - (1 - f) * saturation), 0, 255));
-
-        return hi switch
-        {
-            0 => Color.FromRgb(v, t, p),
-            1 => Color.FromRgb(q, v, p),
-            2 => Color.FromRgb(p, v, t),
-            3 => Color.FromRgb(p, q, v),
-            4 => Color.FromRgb(t, p, v),
-            _ => Color.FromRgb(v, p, q)
-        };
-    }
-
-    private static void RgbToHsv(Color color, out double hue, out double saturation, out double value)
-    {
-        double r = color.R / 255.0;
-        double g = color.G / 255.0;
-        double b = color.B / 255.0;
-
-        double max = Math.Max(r, Math.Max(g, b));
-        double min = Math.Min(r, Math.Min(g, b));
-        double delta = max - min;
-
-        value = max;
-        saturation = max == 0 ? 0 : delta / max;
-
-        if (delta == 0)
-        {
-            hue = 0;
-        }
-        else if (max == r)
-        {
-            hue = (60 * ((g - b) / delta) + 360) % 360;
-        }
-        else if (max == g)
-        {
-            hue = (60 * ((b - r) / delta) + 120) % 360;
-        }
-        else
-        {
-            hue = (60 * ((r - g) / delta) + 240) % 360;
-        }
     }
 
     private void BtnLock_Click(object sender, RoutedEventArgs e)
@@ -2046,6 +1528,14 @@ public partial class StickyNoteWindow : Window
     }
 
     private void BtnMore_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = BuildMoreMenu();
+        menu.PlacementTarget = BtnMore;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private ContextMenu BuildMoreMenu()
     {
         var settings = _settingsService.Settings;
         var menu = AppMenu.Create();
@@ -2144,6 +1634,7 @@ public partial class StickyNoteWindow : Window
         menu.Items.Add(AppMenu.Item(LocalizationService.T("Menu_ExportMarkdown"), "download", ExportNoteAsMarkdown));
         menu.Items.Add(AppMenu.Item(LocalizationService.T("Menu_DuplicateNote"), "layers", () =>
         {
+            SaveNoteState(); // what was typed a moment ago belongs in the copy, too
             var clone = _note.Clone();
             _storageService.AddNote(clone);
             _onSpawnNewNote(clone);
@@ -2168,9 +1659,7 @@ public partial class StickyNoteWindow : Window
         menu.Items.Add(AppMenu.Item(LocalizationService.T("Menu_DeleteNote"), "trash-2", DeleteNote, MenuTone.Danger, isEnabled: !_note.IsLocked));
 
         SkinMenus.Apply(menu, _currentSkin);
-        menu.PlacementTarget = BtnMore;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-        menu.IsOpen = true;
+        return menu;
     }
 
     /// <summary>
@@ -2190,59 +1679,6 @@ public partial class StickyNoteWindow : Window
         _note.FontSize = size;
         ApplyFontSizes();
         RequestSave();
-    }
-
-    private void SliderActiveOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_suppressTransparencyEvents || !_isLoaded) return;
-
-        double val = Math.Clamp(SliderActiveOpacity.Value / 100.0, 0.3, 1.0);
-        _userConfiguredOpacity = val;
-        _note.Opacity = val;
-
-        if (TxtActiveOpacityPercent != null)
-        {
-            TxtActiveOpacityPercent.Text = $"{(int)SliderActiveOpacity.Value}%";
-        }
-
-        ApplyFocusOpacity(IsActive);
-        RequestSave(isTyping: false);
-    }
-
-    private void ChkUnfocusedDim_Click(object sender, RoutedEventArgs e)
-    {
-        if (_suppressTransparencyEvents || !_isLoaded) return;
-
-        bool isEnabled = ChkUnfocusedDim.IsChecked == true;
-        _settingsService.Settings.EnableUnfocusedTransparency = isEnabled;
-        _settingsService.Save();
-
-        if (UnfocusedOpacityControlsPanel != null)
-        {
-            UnfocusedOpacityControlsPanel.Opacity = isEnabled ? 1.0 : 0.4;
-        }
-        if (SliderUnfocusedOpacity != null)
-        {
-            SliderUnfocusedOpacity.IsEnabled = isEnabled;
-        }
-
-        App.Instance?.NotifyTransparencySettingsChanged();
-    }
-
-    private void SliderUnfocusedOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_suppressTransparencyEvents || !_isLoaded) return;
-
-        double factor = Math.Clamp(SliderUnfocusedOpacity.Value / 100.0, 0.15, 0.90);
-        _settingsService.Settings.UnfocusedOpacity = factor;
-        _settingsService.Save();
-
-        if (TxtUnfocusedOpacityPercent != null)
-        {
-            TxtUnfocusedOpacityPercent.Text = $"{(int)SliderUnfocusedOpacity.Value}%";
-        }
-
-        App.Instance?.NotifyTransparencySettingsChanged();
     }
 
     private void SetNoteOpacity(double opacity)
@@ -2343,33 +1779,21 @@ public partial class StickyNoteWindow : Window
             CopyAsPicture(); // a drawing is copied as a picture
             return;
         }
-        try
+        string bodyText = _note.ViewMode switch
         {
-            string bodyText;
-            if (_note.ViewMode == NoteViewMode.Checklist)
-            {
-                bodyText = GetChecklistAsText();
-            }
-            else if (_note.ViewMode == NoteViewMode.CopyCompartments)
-            {
-                bodyText = GetCopyListAsText();
-            }
-            else
-            {
-                bodyText = TxtContent.Text ?? "";
-            }
+            NoteViewMode.Checklist => GetChecklistAsText(),
+            NoteViewMode.CopyCompartments => GetCopyListAsText(),
+            _ => TxtContent.Text ?? "",
+        };
+        CopyText(string.IsNullOrWhiteSpace(TxtTitle.Text) ? bodyText : $"# {TxtTitle.Text.Trim()}\n\n{bodyText}",
+            () => ShowStatus("check", LocalizationService.T("Status_Copied"), _inkEmerald));
+    }
 
-            string fullText = string.IsNullOrWhiteSpace(TxtTitle.Text) ? bodyText : $"# {TxtTitle.Text.Trim()}\n\n{bodyText}";
-            Clipboard.SetText(string.IsNullOrEmpty(fullText) ? " " : fullText);
-        }
-        catch
-        {
-            try
-            {
-                Clipboard.SetDataObject(TxtContent.Text ?? "", true);
-            }
-            catch { }
-        }
+    private void CopyText(string text, Action copied)
+    {
+        var data = new DataObject();
+        data.SetText(text.Length == 0 ? " " : text);
+        SetClipboardWhenFree(data, attemptsLeft: 5, copied);
     }
 
     /// <summary>
@@ -2411,7 +1835,7 @@ public partial class StickyNoteWindow : Window
                 var data = new DataObject();
                 data.SetData("PNG", png);
                 data.SetImage(OnWhite(picture));
-                SetClipboardWhenFree(data, attemptsLeft: 20);
+                SetClipboardWhenFree(data, attemptsLeft: 20, () => ShowStatus("check", LocalizationService.T("Status_PictureCopied"), _inkEmerald));
             }
             catch (Exception ex)
             {
@@ -2422,14 +1846,15 @@ public partial class StickyNoteWindow : Window
 
     /// <summary>
     /// Windows' clipboard history or a clipboard manager can hold the clipboard for a moment, especially while it
-    /// reads a large picture: try again every 150 ms (up to 3 s) without freezing the note.
+    /// reads a large picture: try again every 150 ms (up to 3 s) without freezing the note. If it stays busy, the note
+    /// says so instead of leaving the old clipboard to be pasted by mistake.
     /// </summary>
-    private void SetClipboardWhenFree(DataObject data, int attemptsLeft)
+    private void SetClipboardWhenFree(DataObject data, int attemptsLeft, Action copied)
     {
         try
         {
             Clipboard.SetDataObject(data, true);
-            ShowStatus("check", LocalizationService.T("Status_PictureCopied"), _inkEmerald);
+            copied();
         }
         catch (System.Runtime.InteropServices.COMException) when (attemptsLeft > 1)
         {
@@ -2437,13 +1862,13 @@ public partial class StickyNoteWindow : Window
             retry.Tick += (s, e) =>
             {
                 retry.Stop();
-                SetClipboardWhenFree(data, attemptsLeft - 1);
+                SetClipboardWhenFree(data, attemptsLeft - 1, copied);
             };
             retry.Start();
         }
         catch (Exception ex)
         {
-            AppLog.Error("Copying a note as a picture", ex);
+            AppLog.Error("Copying from a note", ex);
             ShowStatus("x", LocalizationService.T("Status_ClipboardBusy"), TryFindResource("SkinDangerBrush") as Brush ?? Brushes.OrangeRed);
         }
     }
@@ -2696,41 +2121,27 @@ public partial class StickyNoteWindow : Window
 
     private void BtnCopyRow_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.DataContext is CopySnippetItem item)
+        if (sender is Button btn && btn.DataContext is CopySnippetItem item) CopyText(item.Text ?? "", () => ShowRowCopied(btn));
+    }
+
+    /// <summary>The row's copy icon turns into a tick for a moment. Set to fixed values and resource references, not to what it
+    /// showed before: with a second click in that moment that was the tick, and it stayed.</summary>
+    private static void ShowRowCopied(Button btn)
+    {
+        if (btn.Content is not LucideIcon icon) return;
+        icon.IconKey = "check";
+        icon.SetResourceReference(LucideIcon.ForegroundProperty, "SkinEmeraldBrush");
+        btn.ToolTip = LocalizationService.T("Tooltip_Copied");
+
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
+        timer.Tick += (s, ev) =>
         {
-            try
-            {
-                Clipboard.SetText(string.IsNullOrEmpty(item.Text) ? " " : item.Text);
-
-                // Animate the button's LucideIcon to checkmark
-                if (btn.Content is LucideIcon icon)
-                {
-                    string oldKey = icon.IconKey;
-                    Brush oldBrush = icon.Foreground;
-                    icon.IconKey = "check";
-                    icon.Foreground = EmeraldBrush;
-                    btn.ToolTip = LocalizationService.T("Tooltip_Copied");
-
-                    var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
-                    timer.Tick += (s, ev) =>
-                    {
-                        timer.Stop();
-                        icon.IconKey = oldKey;
-                        icon.Foreground = oldBrush;
-                        btn.SetResourceReference(ToolTipProperty, "StrCopyRow");
-                    };
-                    timer.Start();
-                }
-            }
-            catch
-            {
-                try
-                {
-                    Clipboard.SetDataObject(item.Text ?? "", true);
-                }
-                catch { }
-            }
-        }
+            timer.Stop();
+            icon.IconKey = "copy";
+            icon.SetResourceReference(LucideIcon.ForegroundProperty, "SkinCyanBrush");
+            btn.SetResourceReference(ToolTipProperty, "StrCopyRow");
+        };
+        timer.Start();
     }
 
     private void CopyItemText_Changed(object sender, TextChangedEventArgs e)
@@ -2788,6 +2199,7 @@ public partial class StickyNoteWindow : Window
     // --- VERSION 2.0: TEXT PROOFING & AUTOCORRECT ENGINE ---
 
     private AutocorrectUndoItem? _lastAutocorrect;
+    private TextBox? _lastAutocorrectIn; // a Backspace in another row must not undo it there
 
     public void ApplyProofingSettings()
     {
@@ -2848,6 +2260,7 @@ public partial class StickyNoteWindow : Window
                 if (TextProofingService.Instance.TryAutocorrect(tb, c, _settingsService.Settings, out var undo))
                 {
                     _lastAutocorrect = undo;
+                    _lastAutocorrectIn = tb;
                     RequestSave(isTyping: true);
                 }
             }
@@ -2862,7 +2275,7 @@ public partial class StickyNoteWindow : Window
         {
             if (e.Key == Key.Back)
             {
-                if (TextProofingService.TryUndoAutocorrect(tb, _lastAutocorrect))
+                if (tb == _lastAutocorrectIn && TextProofingService.TryUndoAutocorrect(tb, _lastAutocorrect))
                 {
                     _lastAutocorrect = null;
                     e.Handled = true;
@@ -2877,6 +2290,7 @@ public partial class StickyNoteWindow : Window
                 if (TextProofingService.Instance.TryAutocorrect(tb, delim, _settingsService.Settings, out var undo))
                 {
                     _lastAutocorrect = undo;
+                    _lastAutocorrectIn = tb;
                     RequestSave(isTyping: true);
                 }
             }
@@ -2890,7 +2304,9 @@ public partial class StickyNoteWindow : Window
             tb.Focus();
             Point mousePos = e.GetPosition(tb);
             int charIdx = tb.GetCharacterIndexFromPoint(mousePos, snapToText: true);
-            if (charIdx >= 0)
+            // a right-click on selected text is about that text (Cut, Copy): moving the caret would clear the selection
+            bool onSelection = tb.SelectionLength > 0 && charIdx >= tb.SelectionStart && charIdx <= tb.SelectionStart + tb.SelectionLength;
+            if (charIdx >= 0 && !onSelection)
             {
                 tb.CaretIndex = charIdx;
             }
@@ -2902,7 +2318,7 @@ public partial class StickyNoteWindow : Window
         if (sender is not TextBox tb) return;
         e.Handled = true; // Intercepts tunneling right-click to completely suppress WPF's default white menu!
 
-        ShowObsidianContextMenu(tb, e.GetPosition(tb));
+        ShowTextMenu(tb, e.GetPosition(tb));
     }
 
     private void TextBox_ContextMenuOpening(object sender, ContextMenuEventArgs e)
@@ -2911,253 +2327,99 @@ public partial class StickyNoteWindow : Window
         e.Handled = true; // Suppress any fallback system menu
     }
 
-    private void ShowObsidianContextMenu(TextBox tb, Point mousePos)
+    private void ShowTextMenu(TextBox tb, Point mousePos)
     {
-        var menu = new ContextMenu();
-        if (Application.Current.TryFindResource(typeof(ContextMenu)) is Style cmStyle)
-        {
-            menu.Style = cmStyle;
-        }
-
-        var settings = _settingsService.Settings;
-
-        // 1. Spelling Suggestions if right-clicked on or adjacent to an error
-        int charIndex = tb.GetCharacterIndexFromPoint(mousePos, snapToText: true);
-        SpellingError? error = null;
-        int targetIndex = -1;
-
-        if (charIndex >= 0)
-        {
-            error = tb.GetSpellingError(charIndex);
-            if (error != null)
-            {
-                targetIndex = charIndex;
-            }
-            else if (charIndex > 0)
-            {
-                error = tb.GetSpellingError(charIndex - 1);
-                if (error != null)
-                {
-                    targetIndex = charIndex - 1;
-                }
-            }
-        }
-
-        if (error == null && tb.CaretIndex >= 0)
-        {
-            error = tb.GetSpellingError(tb.CaretIndex);
-            if (error != null)
-            {
-                targetIndex = tb.CaretIndex;
-            }
-            else if (tb.CaretIndex > 0)
-            {
-                error = tb.GetSpellingError(tb.CaretIndex - 1);
-                if (error != null)
-                {
-                    targetIndex = tb.CaretIndex - 1;
-                }
-            }
-        }
-
-        if (error != null && targetIndex >= 0)
-        {
-            var headerItem = new MenuItem
-            {
-                Header = LocalizationService.T("Menu_SpellingSuggestions"),
-                IsEnabled = false,
-                FontWeight = FontWeights.Bold,
-                FontSize = 11.5,
-                Foreground = AccentChromeBrush,
-                Opacity = 1.0,
-                Padding = new Thickness(9, 4, 9, 2)
-            };
-            menu.Items.Add(headerItem);
-            
-            var suggestions = error.Suggestions.Take(5).ToList();
-
-            if (suggestions.Count > 0)
-            {
-                foreach (var suggestion in suggestions)
-                {
-                    var suggItem = new MenuItem
-                    {
-                        Header = suggestion,
-                        FontWeight = FontWeights.SemiBold,
-                        FontSize = 13.5,
-                        Foreground = new SolidColorBrush(Colors.White),
-                        Icon = new LucideIcon { IconKey = "check", Size = 13, StrokeThickness = 2.0, Foreground = AccentChromeBrush }
-                    };
-                    suggItem.Click += (s, ev) =>
-                    {
-                        error.Correct(suggestion);
-                        RequestSave(isTyping: true);
-                    };
-                    menu.Items.Add(suggItem);
-                }
-            }
-            else
-            {
-                var noSugg = new MenuItem
-                {
-                    Header = LocalizationService.T("Menu_NoSuggestions"),
-                    IsEnabled = false,
-                    Icon = new LucideIcon { IconKey = "spell-check", Size = 13, StrokeThickness = 1.8, Foreground = MutedBrush }
-                };
-                menu.Items.Add(noSugg);
-            }
-
-            menu.Items.Add(new Separator());
-
-            var ignoreItem = new MenuItem
-            {
-                Header = LocalizationService.T("Menu_IgnoreAll"),
-                Icon = new LucideIcon { IconKey = "eye-off", Size = 14, StrokeThickness = 1.8, Foreground = MutedBrush }
-            };
-            ignoreItem.Click += (s, ev) =>
-            {
-                error.IgnoreAll();
-            };
-            menu.Items.Add(ignoreItem);
-
-            menu.Items.Add(new Separator());
-        }
-
-        // 2. Standard Clipboard Actions
-        var cutItem = new MenuItem
-        {
-            Header = LocalizationService.T("Menu_Cut"),
-            InputGestureText = "Ctrl+X",
-            IsEnabled = !tb.IsReadOnly && tb.SelectionLength > 0,
-            Icon = new LucideIcon { IconKey = "scissors", Size = 13, StrokeThickness = 1.8, Foreground = MutedBrush }
-        };
-        cutItem.Click += (s, ev) => tb.Cut();
-        menu.Items.Add(cutItem);
-
-        var copyItem = new MenuItem
-        {
-            Header = LocalizationService.T("Menu_Copy"),
-            InputGestureText = "Ctrl+C",
-            IsEnabled = tb.SelectionLength > 0,
-            Icon = new LucideIcon { IconKey = "copy", Size = 13, StrokeThickness = 1.8, Foreground = MutedBrush }
-        };
-        copyItem.Click += (s, ev) => tb.Copy();
-        menu.Items.Add(copyItem);
-
-        var pasteItem = new MenuItem
-        {
-            Header = LocalizationService.T("Menu_Paste"),
-            InputGestureText = "Ctrl+V",
-            IsEnabled = !tb.IsReadOnly && Clipboard.ContainsText(),
-            Icon = new LucideIcon { IconKey = "clipboard", Size = 13, StrokeThickness = 1.8, Foreground = MutedBrush }
-        };
-        pasteItem.Click += (s, ev) => tb.Paste();
-        menu.Items.Add(pasteItem);
-
-        var selectAllItem = new MenuItem
-        {
-            Header = LocalizationService.T("Menu_SelectAll"),
-            InputGestureText = "Ctrl+A",
-            IsEnabled = tb.Text.Length > 0,
-            Icon = new LucideIcon { IconKey = "square", Size = 13, StrokeThickness = 1.8, Foreground = MutedBrush }
-        };
-        selectAllItem.Click += (s, ev) => tb.SelectAll();
-        menu.Items.Add(selectAllItem);
-
-        menu.Items.Add(new Separator());
-
-        // 3. Text Proofing & Language Submenu
-        var proofingMenu = new MenuItem
-        {
-            Header = LocalizationService.T("Menu_Proofing"),
-            Icon = new LucideIcon { IconKey = "globe", Size = 14, StrokeThickness = 1.9, Foreground = AccentChromeBrush }
-        };
-
-        // Spell Check Toggle
-        var spellCheckToggle = new MenuItem
-        {
-            Header = LocalizationService.T("Menu_SpellCheck"), IsChecked = settings.EnableSpellCheck
-        };
-        spellCheckToggle.Click += (s, ev) =>
-        {
-            settings.EnableSpellCheck = !settings.EnableSpellCheck;
-            _settingsService.Save();
-            App.Instance?.NotifyProofingSettingsChanged();
-        };
-        proofingMenu.Items.Add(spellCheckToggle);
-
-        // Autocorrect Toggle
-        var autocorrectToggle = new MenuItem
-        {
-            Header = LocalizationService.T("Menu_Autocorrect"), IsChecked = settings.EnableAutocorrect
-        };
-        autocorrectToggle.Click += (s, ev) =>
-        {
-            settings.EnableAutocorrect = !settings.EnableAutocorrect;
-            _settingsService.Save();
-        };
-        proofingMenu.Items.Add(autocorrectToggle);
-
-        // Sentence Capitalization Toggle
-        var autoCapToggle = new MenuItem
-        {
-            Header = LocalizationService.T("Menu_AutoCapitalize"), IsChecked = settings.AutoCapitalizeSentences
-        };
-        autoCapToggle.Click += (s, ev) =>
-        {
-            settings.AutoCapitalizeSentences = !settings.AutoCapitalizeSentences;
-            _settingsService.Save();
-        };
-        proofingMenu.Items.Add(autoCapToggle);
-
-        // Smart Symbols Toggle
-        var smartSymToggle = new MenuItem
-        {
-            Header = LocalizationService.T("Menu_SmartSymbols"), IsChecked = settings.SmartSymbolReplacements
-        };
-        smartSymToggle.Click += (s, ev) =>
-        {
-            settings.SmartSymbolReplacements = !settings.SmartSymbolReplacements;
-            _settingsService.Save();
-        };
-        proofingMenu.Items.Add(smartSymToggle);
-
-        proofingMenu.Items.Add(new Separator());
-
-        // Language Selection Submenu
-        var activeLangOption = TextProofingService.SupportedLanguages.FirstOrDefault(l => l.Code.Equals(settings.ProofingLanguage, StringComparison.OrdinalIgnoreCase))
-            ?? TextProofingService.SupportedLanguages[0];
-
-        var langSubmenu = new MenuItem
-        {
-            Header = $"{LocalizationService.T("Menu_Language")} ({activeLangOption.DisplayName})",
-            Icon = new LucideIcon { IconKey = "languages", Size = 13, StrokeThickness = 1.8, Foreground = MutedBrush }
-        };
-
-        foreach (var lang in TextProofingService.SupportedLanguages)
-        {
-            bool isSelected = string.Equals(lang.Code, settings.ProofingLanguage, StringComparison.OrdinalIgnoreCase);
-            var langItem = new MenuItem
-            {
-                Header = lang.DisplayName, IsChecked = isSelected,
-                FontWeight = isSelected ? FontWeights.Bold : FontWeights.Normal
-            };
-            langItem.Click += (s, ev) =>
-            {
-                settings.ProofingLanguage = lang.Code;
-                _settingsService.Save();
-                App.Instance?.NotifyProofingSettingsChanged();
-            };
-            langSubmenu.Items.Add(langItem);
-        }
-        proofingMenu.Items.Add(langSubmenu);
-
-        menu.Items.Add(proofingMenu);
-
-        SkinMenus.Apply(menu, _currentSkin);
+        var menu = BuildTextMenu(tb, SpellingErrorAt(tb, tb.GetCharacterIndexFromPoint(mousePos, snapToText: true)));
         tb.ContextMenu = menu;
         menu.PlacementTarget = tb;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
         menu.IsOpen = true;
+    }
+
+    private ContextMenu BuildTextMenu(TextBox tb, SpellingError? error)
+    {
+        var menu = AppMenu.Create();
+        var settings = _settingsService.Settings;
+
+        // 1. Spelling suggestions if right-clicked on or next to an error
+        if (error != null)
+        {
+            menu.Items.Add(AppMenu.Heading(LocalizationService.T("Menu_SpellingSuggestions")));
+            var suggestions = error.Suggestions.Take(5).ToList();
+            foreach (var suggestion in suggestions)
+            {
+                menu.Items.Add(AppMenu.Item(AppMenu.Literal(suggestion), "spell-check", () =>
+                {
+                    error.Correct(suggestion);
+                    RequestSave(isTyping: true);
+                }, MenuTone.Accent, isEnabled: !tb.IsReadOnly));
+            }
+            if (suggestions.Count == 0) menu.Items.Add(AppMenu.Item(LocalizationService.T("Menu_NoSuggestions"), "spell-check", null, isEnabled: false));
+            menu.Items.Add(AppMenu.Item(LocalizationService.T("Menu_IgnoreAll"), "eye-off", error.IgnoreAll));
+            menu.Items.Add(AppMenu.Separator());
+        }
+
+        // 2. Clipboard
+        MenuItem Edit(string key, string icon, string shortcut, bool enabled, Action action)
+        {
+            var item = AppMenu.Item(LocalizationService.T(key), icon, action, isEnabled: enabled);
+            item.InputGestureText = shortcut;
+            return item;
+        }
+        menu.Items.Add(Edit("Menu_Cut", "scissors", "Ctrl+X", !tb.IsReadOnly && tb.SelectionLength > 0, tb.Cut));
+        menu.Items.Add(Edit("Menu_Copy", "copy", "Ctrl+C", tb.SelectionLength > 0, tb.Copy));
+        menu.Items.Add(Edit("Menu_Paste", "clipboard", "Ctrl+V", !tb.IsReadOnly && ClipboardMayHoldText(), tb.Paste));
+        menu.Items.Add(Edit("Menu_SelectAll", "square", "Ctrl+A", tb.Text.Length > 0, tb.SelectAll));
+        menu.Items.Add(AppMenu.Separator());
+
+        // 3. Text proofing and its language
+        var proofing = AppMenu.Sub(LocalizationService.T("Menu_Proofing"), "globe");
+        MenuItem Toggle(string key, bool on, Action flip, bool affectsNotes = false) => AppMenu.Item(LocalizationService.T(key), null, () =>
+        {
+            flip();
+            _settingsService.Save();
+            if (affectsNotes) App.Instance?.NotifyProofingSettingsChanged();
+        }, isChecked: on);
+        proofing.Items.Add(Toggle("Menu_SpellCheck", settings.EnableSpellCheck, () => settings.EnableSpellCheck = !settings.EnableSpellCheck, affectsNotes: true));
+        proofing.Items.Add(Toggle("Menu_Autocorrect", settings.EnableAutocorrect, () => settings.EnableAutocorrect = !settings.EnableAutocorrect));
+        proofing.Items.Add(Toggle("Menu_AutoCapitalize", settings.AutoCapitalizeSentences, () => settings.AutoCapitalizeSentences = !settings.AutoCapitalizeSentences));
+        proofing.Items.Add(Toggle("Menu_SmartSymbols", settings.SmartSymbolReplacements, () => settings.SmartSymbolReplacements = !settings.SmartSymbolReplacements));
+        proofing.Items.Add(AppMenu.Separator());
+
+        var activeLang = TextProofingService.SupportedLanguages.FirstOrDefault(l => l.Code.Equals(settings.ProofingLanguage, StringComparison.OrdinalIgnoreCase))
+            ?? TextProofingService.SupportedLanguages[0];
+        var languages = AppMenu.Sub($"{LocalizationService.T("Menu_Language")} ({activeLang.DisplayName})", "languages");
+        foreach (var lang in TextProofingService.SupportedLanguages)
+        {
+            languages.Items.Add(AppMenu.Item(lang.DisplayName, null, () =>
+            {
+                settings.ProofingLanguage = lang.Code;
+                _settingsService.Save();
+                App.Instance?.NotifyProofingSettingsChanged();
+            }, isChecked: lang == activeLang));
+        }
+        proofing.Items.Add(languages);
+        menu.Items.Add(proofing);
+
+        SkinMenus.Apply(menu, _currentSkin);
+        return menu;
+    }
+
+    /// <summary>The spelling error at that character or the one before it, else at the caret.</summary>
+    private static SpellingError? SpellingErrorAt(TextBox tb, int charIndex)
+    {
+        foreach (int index in new[] { charIndex, charIndex - 1, tb.CaretIndex, tb.CaretIndex - 1 })
+        {
+            if (index >= 0 && tb.GetSpellingError(index) is { } error) return error;
+        }
+        return null;
+    }
+
+    /// <summary>Whether Paste has something to paste. Another program can have the clipboard open just now (asking then
+    /// throws, and the menu never appeared): Paste stays available.</summary>
+    private static bool ClipboardMayHoldText()
+    {
+        try { return Clipboard.ContainsText(); }
+        catch (System.Runtime.InteropServices.COMException) { return true; }
     }
 }

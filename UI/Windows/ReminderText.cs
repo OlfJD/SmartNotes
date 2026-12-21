@@ -12,6 +12,13 @@ public static class ReminderText
 
     public static string Time(DateTime at) => at.ToString("HH:mm", Culture);
 
+    /// <summary>The day a note was last changed, in the app's language (not Windows'): "Dec 3" / "3. Dez", with the year if it is another one.</summary>
+    public static string Day(DateTime at, DateTime now)
+    {
+        bool german = LocalizationService.Instance.CurrentLanguage == "de";
+        return at.ToString((german ? "d. MMM" : "MMM d") + (at.Year == now.Year ? "" : german ? " yyyy" : ", yyyy"), Culture);
+    }
+
     /// <summary>"Today 14:30", "Tomorrow 09:00", "Fri 28 Nov 09:00".</summary>
     public static string When(DateTime at, DateTime now)
     {

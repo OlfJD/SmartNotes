@@ -9,7 +9,7 @@ namespace SmartNotes.Tests;
 /// <summary>
 /// Starts the real SmartNotes.exe with its own throw-away data folder (SMARTNOTES_DATA_DIR: separate single-instance
 /// mutex, never the user's notes or autostart entry) and drives it through UI Automation - buttons are invoked and text
-/// is set through the controls' automation patterns, so the mouse is never moved.
+/// is set through the controls' automation patterns, so the mouse is not needed (HandsOnTests adds it).
 /// </summary>
 public sealed class AppDriver : IDisposable
 {

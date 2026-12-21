@@ -27,7 +27,7 @@
 
     <!-- Rows -->
     <SolidColorBrush x:Key="MenuItemTextBrush" Color="#2A1B0C" po:Freeze="True"/>
-    <FontFamily x:Key="MenuItemFont">pack://application:,,,/Assets/Fonts/#IM FELL English, Georgia</FontFamily>
+    <FontFamily x:Key="MenuItemFont">/SmartNotes;component/Assets/Fonts/#IM FELL English, Georgia</FontFamily>
     <FontWeight x:Key="MenuItemFontWeight">Normal</FontWeight>
     <sys:Double x:Key="MenuItemFontSize">15</sys:Double>
     <CornerRadius x:Key="MenuItemRadius">0</CornerRadius>
@@ -52,11 +52,13 @@
 
     <!-- Popup text -->
     <SolidColorBrush x:Key="MenuHeaderBrush" Color="#5A1A10" po:Freeze="True"/>
-    <FontFamily x:Key="MenuHeaderFont">pack://application:,,,/Assets/Fonts/#IM FELL English, Georgia</FontFamily>
+    <FontFamily x:Key="MenuHeaderFont">/SmartNotes;component/Assets/Fonts/#IM FELL English, Georgia</FontFamily>
     <sys:Double x:Key="MenuHeaderFontSize">13</sys:Double>
+    <FontWeight x:Key="MenuHeaderFontWeight">Normal</FontWeight>
+    <FontWeight x:Key="MenuStrongFontWeight">Normal</FontWeight>
     <SolidColorBrush x:Key="MenuLabelBrush" Color="#2A1B0C" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuLabelMutedBrush" Color="#6B5A3C" po:Freeze="True"/>
-    <FontFamily x:Key="MenuLabelFont">pack://application:,,,/Assets/Fonts/#IM FELL English, Georgia</FontFamily>
+    <FontFamily x:Key="MenuLabelFont">/SmartNotes;component/Assets/Fonts/#IM FELL English, Georgia</FontFamily>
     <sys:Double x:Key="MenuLabelFontSize">13.5</sys:Double>
 
     <!-- Popup controls -->
@@ -66,7 +68,7 @@
     <SolidColorBrush x:Key="MenuChoiceSelectedBrush" Color="#5A1A10" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuChoiceSelectedBgBrush" Color="#145A1A10" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuChoiceSelectedTextBrush" Color="#5A1A10" po:Freeze="True"/>
-    <FontFamily x:Key="MenuChoiceFont">pack://application:,,,/Assets/Fonts/#IM FELL English, Georgia</FontFamily>
+    <FontFamily x:Key="MenuChoiceFont">/SmartNotes;component/Assets/Fonts/#IM FELL English, Georgia</FontFamily>
     <CornerRadius x:Key="MenuChoiceRadius">2</CornerRadius>
     <SolidColorBrush x:Key="MenuSliderTrackBrush" Color="#554A3620" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuSliderFillBrush" Color="#6B4A1A" po:Freeze="True"/>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows.Threading;
 using SmartNotes.Core.Models;
 
@@ -15,6 +16,8 @@ namespace SmartNotes.Core.Services;
 /// files when they change (file watcher, plus a check every minute because watchers miss events on network and
 /// cloud folders) and merges them with <see cref="SyncMerge"/>. Every PC only ever writes its own file.
 /// Before the first sync with a folder, the notes are backed up (backups\&lt;date&gt;-before-sync).
+/// Everything that touches the sync folder runs in the background: a NAS that is switched off takes many seconds to
+/// answer, and on the UI thread every note would freeze that long, once a minute. The results come back to the UI thread.
 /// </summary>
 public sealed class SyncService : IDisposable
 {
@@ -31,7 +34,12 @@ public sealed class SyncService : IDisposable
     private readonly Dictionary<Guid, DateTime> _deleted;
     private FileSystemWatcher? _watcher;
     private string _lastWritten = "";
-    private readonly Dictionary<string, DateTime> _seenFiles = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, DateTime> _seenFiles = new(StringComparer.OrdinalIgnoreCase);
+
+    // UI thread only: one read and one write at a time; what was started for a previous folder is ignored when it returns
+    private int _generation;
+    private bool _reading, _readAgain;
+    private Task? _writing;
 
     /// <summary>Changes from the other PCs, to be applied to the open notes (on the UI thread).</summary>
     public event Action<SyncPlan>? PlanReady;
@@ -85,37 +93,50 @@ public sealed class SyncService : IDisposable
         StopWatching();
         LastError = null;
         if (!IsOn) return;
-        try
+        var s = _settings.Settings;
+        if (!string.Equals(s.SyncBackedUpFor, s.SyncFolder, StringComparison.OrdinalIgnoreCase))
         {
-            Directory.CreateDirectory(SyncDirectory!);
-            var s = _settings.Settings;
-            if (!string.Equals(s.SyncBackedUpFor, s.SyncFolder, StringComparison.OrdinalIgnoreCase))
-            {
-                // a new folder may bring in notes from other PCs: keep this PC's notes as they were first
-                DataBackupService.Snapshot("before-sync");
-                s.SyncBackedUpFor = s.SyncFolder;
-                _settings.Save();
-            }
-            _watcher = new FileSystemWatcher(SyncDirectory!, "notes-*.json")
-            {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
-                IncludeSubdirectories = false,
-            };
-            _watcher.Changed += OnFolderChanged;
-            _watcher.Created += OnFolderChanged;
-            _watcher.Renamed += OnFolderChanged;
-            _watcher.EnableRaisingEvents = true;
-            _pollTimer.Start();
-            AppLog.Write($"Sync: watching {SyncDirectory}.");
+            // a new folder may bring in notes from other PCs: keep this PC's notes as they were first
+            // (in the data folder, so it is done even if the sync folder can't be reached until later)
+            DataBackupService.Snapshot("before-sync");
+            s.SyncBackedUpFor = s.SyncFolder;
+            _settings.Save();
         }
-        catch (Exception ex)
-        {
-            LastError = ex.Message;
-            AppLog.Error("Starting sync", ex); // e.g. the NAS is offline: the minute check keeps trying
-            _pollTimer.Start();
-        }
+        _pollTimer.Start();
         CheckNow();
         WriteNow();
+    }
+
+    /// <summary>Makes sure the folder is there and watches it. Throws while it can't be reached (the minute check tries again).</summary>
+    private FileSystemWatcher Watch(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var watcher = new FileSystemWatcher(dir, "notes-*.json")
+        {
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
+            IncludeSubdirectories = false,
+        };
+        watcher.Changed += OnFolderChanged;
+        watcher.Created += OnFolderChanged;
+        watcher.Renamed += OnFolderChanged;
+        // the connection to a network folder dropped: set the watcher up again with the next check
+        watcher.Error += (s, e) => _dispatcher.BeginInvoke(() =>
+        {
+            if (_watcher != watcher) return;
+            watcher.Dispose();
+            _watcher = null;
+        });
+        try
+        {
+            watcher.EnableRaisingEvents = true;
+        }
+        catch
+        {
+            watcher.Dispose();
+            throw;
+        }
+        AppLog.Write($"Sync: watching {dir}.");
+        return watcher;
     }
 
     private void OnFolderChanged(object sender, FileSystemEventArgs e)
@@ -143,10 +164,22 @@ public sealed class SyncService : IDisposable
         SaveTombstones();
     }
 
-    /// <summary>Writes this PC's file now (only when something changed since the last write).</summary>
-    public void WriteNow()
+    /// <summary>Writes this PC's file (only when something changed since the last write), in the background.</summary>
+    public void WriteNow() => WriteNow(wait: false);
+
+    private void WriteNow(bool wait)
     {
         if (!IsOn) return;
+        if (_writing is { IsCompleted: false })
+        {
+            if (!wait)
+            {
+                _writeTimer.Stop();
+                _writeTimer.Start(); // after the one that is running
+                return;
+            }
+            try { _writing.Wait(TimeSpan.FromSeconds(5)); } catch { } // it logs its own errors
+        }
         try
         {
             var snapshot = new SyncSnapshot
@@ -159,9 +192,36 @@ public sealed class SyncService : IDisposable
             };
             string body = JsonSerializer.Serialize(new { snapshot.Notes, snapshot.Deleted }, JsonOptions);
             if (body == _lastWritten) return;
-            Directory.CreateDirectory(SyncDirectory!);
-            AtomicFile.WriteAllText(Path.Combine(SyncDirectory!, OwnFileName), JsonSerializer.Serialize(snapshot, JsonOptions));
-            _lastWritten = body;
+            string text = JsonSerializer.Serialize(snapshot, JsonOptions); // here: the notes belong to the UI thread
+            string dir = SyncDirectory!, file = Path.Combine(dir, OwnFileName);
+            int generation = _generation;
+            void Write()
+            {
+                Directory.CreateDirectory(dir);
+                AtomicFile.WriteAllText(file, text);
+            }
+            if (wait)
+            {
+                Write();
+                _lastWritten = body;
+                return;
+            }
+            _writing = Task.Run(() =>
+            {
+                Exception? problem = null;
+                try { Write(); }
+                catch (Exception ex)
+                {
+                    problem = ex;
+                    AppLog.Error("Writing to the sync folder", ex);
+                }
+                _dispatcher.BeginInvoke(() =>
+                {
+                    if (generation != _generation) return;
+                    if (problem == null) _lastWritten = body;
+                    else LastError = problem.Message;
+                });
+            });
         }
         catch (Exception ex)
         {
@@ -170,44 +230,111 @@ public sealed class SyncService : IDisposable
         }
     }
 
-    /// <summary>Reads the other PCs' files that changed and hands the result to <see cref="PlanReady"/>.</summary>
+    /// <summary>Looks (in the background) for changes in the other PCs' files and hands them to <see cref="PlanReady"/>.
+    /// Also writes this PC's file again if the last try failed.</summary>
     public void CheckNow()
     {
         if (!IsOn) return;
-        try
+        if (_reading)
         {
-            if (!Directory.Exists(SyncDirectory)) return;
-            var remotes = new List<SyncSnapshot>();
-            bool anyNew = false;
-            var files = Directory.GetFiles(SyncDirectory!, "notes-*.json")
-                .Where(f => !string.Equals(Path.GetFileName(f), OwnFileName, StringComparison.OrdinalIgnoreCase)).ToList();
-            foreach (var file in files)
+            _readAgain = true;
+            return;
+        }
+        _reading = true;
+        _readAgain = false;
+        int generation = _generation;
+        string dir = SyncDirectory!, ownFile = OwnFileName, deviceId = DeviceId;
+        bool watch = _watcher == null;
+        var seen = _seenFiles;
+        Task.Run(() =>
+        {
+            FileSystemWatcher? watcher = null;
+            FolderRead? read = null;
+            Exception? problem = null;
+            try
             {
-                var stamp = File.GetLastWriteTimeUtc(file);
-                if (!_seenFiles.TryGetValue(file, out var seen) || seen != stamp) anyNew = true;
-                if (ReadSnapshot(file) is { } snapshot && snapshot.DeviceId != DeviceId)
+                if (watch) watcher = Watch(dir);
+                read = ReadFolder(dir, ownFile, deviceId, seen);
+            }
+            catch (Exception ex)
+            {
+                problem = ex; // e.g. the NAS is offline: the minute check keeps trying
+            }
+            _dispatcher.BeginInvoke(() => FolderWasRead(generation, watcher, read, problem));
+        });
+    }
+
+    private void FolderWasRead(int generation, FileSystemWatcher? watcher, FolderRead? read, Exception? problem)
+    {
+        _reading = false;
+        if (generation != _generation)
+        {
+            watcher?.Dispose(); // the folder was changed or sync turned off meanwhile
+            if (_readAgain) CheckNow();
+            return;
+        }
+        if (watcher != null) _watcher = watcher;
+        if (problem != null || read == null)
+        {
+            string message = problem?.Message ?? "";
+            if (message != LastError) AppLog.Write($"[Error] Reading the sync folder: {problem?.GetType().Name}: {message}"); // once, not every minute
+            LastError = message;
+            return;
+        }
+
+        bool wasUnreachable = LastError != null;
+        LastSync = DateTime.Now;
+        LastError = null;
+        if (read.Snapshots != null)
+        {
+            _seenFiles = read.Seen;
+            OtherDevices = read.Snapshots.Select(r => r.DeviceId).Distinct().Count();
+            try
+            {
+                var plan = SyncMerge.Plan(_storage.Notes, CurrentTombstones(), read.Snapshots);
+                if (!plan.IsEmpty)
                 {
-                    remotes.Add(snapshot);
-                    _seenFiles[file] = stamp;
+                    AppLog.Write($"Sync: {plan.Added.Count} new, {plan.Updated.Count} changed, {plan.Deleted.Count} deleted on another PC.");
+                    PlanReady?.Invoke(plan);
                 }
             }
-            OtherDevices = remotes.Select(r => r.DeviceId).Distinct().Count();
-            LastSync = DateTime.Now;
-            LastError = null;
-            if (!anyNew || remotes.Count == 0) return;
-
-            var plan = SyncMerge.Plan(_storage.Notes, CurrentTombstones(), remotes);
-            if (!plan.IsEmpty)
+            catch (Exception ex)
             {
-                AppLog.Write($"Sync: {plan.Added.Count} new, {plan.Updated.Count} changed, {plan.Deleted.Count} deleted on another PC.");
-                PlanReady?.Invoke(plan);
+                LastError = ex.Message;
+                AppLog.Error("Merging the other PCs' notes", ex);
             }
         }
-        catch (Exception ex)
+        if (wasUnreachable) WriteNow(); // what couldn't be written while the folder was away
+        if (_readAgain) CheckNow();
+    }
+
+    /// <param name="Snapshots">Every other PC's notes, or null when no file changed since the last look.</param>
+    /// <param name="Seen">The time stamps of the files that were read.</param>
+    internal sealed record FolderRead(List<SyncSnapshot>? Snapshots, Dictionary<string, DateTime> Seen);
+
+    /// <summary>
+    /// The other PCs' files in <paramref name="dir"/>. Unchanged files (same time stamps as in <paramref name="seen"/>) are
+    /// not opened at all; if one changed, all are read, because the merge has to see every PC's notes and deletions together.
+    /// </summary>
+    internal static FolderRead ReadFolder(string dir, string ownFile, string deviceId, IReadOnlyDictionary<string, DateTime> seen)
+    {
+        var stamps = Directory.GetFiles(dir, "notes-*.json")
+            .Where(f => !string.Equals(Path.GetFileName(f), ownFile, StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(f => f, File.GetLastWriteTimeUtc, StringComparer.OrdinalIgnoreCase);
+        var read = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        if (stamps.Count == seen.Count && stamps.All(s => seen.TryGetValue(s.Key, out var before) && before == s.Value))
         {
-            LastError = ex.Message;
-            AppLog.Error("Reading the sync folder", ex);
+            return new FolderRead(null, stamps);
         }
+        var snapshots = new List<SyncSnapshot>();
+        foreach (var (file, stamp) in stamps)
+        {
+            // a file that can't be read right now is not marked as seen, so the next look tries it again
+            if (ReadSnapshot(file) is not { } snapshot) continue;
+            read[file] = stamp;
+            if (snapshot.DeviceId != deviceId) snapshots.Add(snapshot); // else: this PC under an earlier name
+        }
+        return new FolderRead(snapshots, read);
     }
 
     /// <summary>Another PC's file, or null when it can't be read right now (half-written, locked, damaged).</summary>
@@ -219,7 +346,10 @@ public sealed class SyncService : IDisposable
             {
                 var snapshot = JsonSerializer.Deserialize<SyncSnapshot>(File.ReadAllText(file));
                 if (snapshot == null || snapshot.Format != 1) return null;
+                snapshot.DeviceId ??= "";
                 snapshot.Notes ??= new();
+                snapshot.Notes.RemoveAll(n => n == null || n.Id == Guid.Empty);
+                foreach (var note in snapshot.Notes) NoteStorageService.Repair(note); // like this PC's own notes: no null lists in a window
                 snapshot.Deleted ??= new();
                 return snapshot;
             }
@@ -280,6 +410,7 @@ public sealed class SyncService : IDisposable
 
     private void StopWatching()
     {
+        _generation++;
         _pollTimer.Stop();
         _readTimer.Stop();
         if (_watcher != null)
@@ -288,7 +419,7 @@ public sealed class SyncService : IDisposable
             _watcher.Dispose();
             _watcher = null;
         }
-        _seenFiles.Clear();
+        _seenFiles = new(StringComparer.OrdinalIgnoreCase); // a new one: a read in the background may still use the old one
         _lastWritten = "";
     }
 
@@ -297,7 +428,11 @@ public sealed class SyncService : IDisposable
         if (_writeTimer.IsEnabled)
         {
             _writeTimer.Stop();
-            WriteNow(); // edits from the last 3 seconds
+            WriteNow(wait: true); // edits from the last 3 seconds
+        }
+        else if (_writing is { IsCompleted: false })
+        {
+            try { _writing.Wait(TimeSpan.FromSeconds(5)); } catch { }
         }
         StopWatching();
         _storage.Saved -= OnLocalSaved;

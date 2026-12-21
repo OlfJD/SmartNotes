@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Windows;
 
 namespace SmartNotes.Core.Native;
 
@@ -40,6 +41,35 @@ public static class ScreenPlacement
         int top = Math.Clamp(window.top, target.top, Math.Max(target.top, target.bottom - height));
         return new Win32Api.RECT(left, top, left + width, top + height);
     }
+
+    /// <summary>The work area the point is in, or the nearest one (null only when there is no screen).</summary>
+    public static Win32Api.RECT? AreaAt(int x, int y, IReadOnlyList<Win32Api.RECT> workAreas) =>
+        workAreas.Count == 0 ? null : workAreas.OrderBy(a => DistanceSquared(x, y, a)).First();
+
+    /// <summary>
+    /// Where a new note opened from <paramref name="note"/> goes (same size): to its right, else to its left, else a little
+    /// lower on top of it, always inside <paramref name="area"/>, the screen that note is on.
+    /// </summary>
+    public static Point Beside(Rect note, Rect area, double gap)
+    {
+        if (note.Right + gap + note.Width <= area.Right) return new Point(note.Right + gap, Inside(note.Top, note.Height, area.Top, area.Bottom));
+        if (note.Left - gap - note.Width >= area.Left) return new Point(note.Left - gap - note.Width, Inside(note.Top, note.Height, area.Top, area.Bottom));
+        double top = note.Bottom + 35 <= area.Bottom ? note.Top + 35 : note.Top - 35;
+        return new Point(Inside(note.Left + 30, note.Width, area.Left, area.Right), Inside(top, note.Height, area.Top, area.Bottom));
+    }
+
+    /// <summary>Where a new note of <paramref name="size"/> goes that was not opened from another one: a step down and right of
+    /// the last one, starting over at the top or left edge of the screen when it would run off it.</summary>
+    public static Point Cascade(Point last, Size size, Rect area, double step = 40)
+    {
+        double x = last.X + step, y = last.Y + step;
+        if (x < area.Left || x + size.Width > area.Right) x = area.Left + step;
+        if (y < area.Top || y + size.Height > area.Bottom) y = area.Top + step;
+        return new Point(x, y);
+    }
+
+    private static double Inside(double start, double length, double min, double max) =>
+        Math.Clamp(start, min, Math.Max(min, max - length));
 
     private static long DistanceSquared(int x, int y, Win32Api.RECT r)
     {

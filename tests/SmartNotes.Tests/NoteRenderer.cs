@@ -16,8 +16,9 @@ namespace SmartNotes.Tests;
 
 /// <summary>
 /// Draws real note windows to PNG files, for checking a look without clicking through the app:
-/// <c>dotnet run --project tests\SmartNotes.Tests -- --render &lt;folder&gt; [skins|features|menu]</c>.
-/// Uses the unit-test data folder, never your notes. The windows are moved far off-screen while they are drawn.
+/// <c>dotnet run --project tests\SmartNotes.Tests -- --render &lt;folder&gt; [skins|features|menu|picker|settingspages|dialogs|...]</c>.
+/// Uses the unit-test data folder, never your notes. The windows stay far off-screen and never take the focus, and menus and
+/// popups are drawn without opening them, so it can run while someone works at the PC (except living and livingcost).
 /// </summary>
 public static class NoteRenderer
 {
@@ -61,6 +62,11 @@ public static class NoteRenderer
         {
             "features" => FeatureShots(),
             "menu" => MenuShots(),
+            "picker" => NoteSkin.All.Select((skin, i) =>
+            {
+                var note = Sample(skin.Key, new[] { "Amber", "Rose", "Cyan", "Emerald", "Gold", "Violet", "Mint", "Obsidian", "#C2410C", "Cyan" }[i], "Picker");
+                return ("picker-" + skin.Key, note, (Func<StickyNoteWindow, BitmapSource?>?)ThemePicker);
+            }).Append(("picker-mixing", Sample(NoteSkin.ClassicKey, "Violet", "Mixing"), PickerMixingAColor)).ToList(),
             "living" => LivingShots(settings),
             "creatures" => DeepSeaArt.CreatureKeys.Select((key, i) =>
             {
@@ -81,12 +87,16 @@ public static class NoteRenderer
         };
 
         var tiles = new List<(string Label, BitmapSource Image)>();
+        // SMARTNOTES_RENDER_PART=2/3: only every third picture from the second on, so several runs can share a set
+        if (Environment.GetEnvironmentVariable("SMARTNOTES_RENDER_PART")?.Split('/') is { Length: 2 } part)
+        {
+            shots = shots.Where((_, i) => i % int.Parse(part[1]) == int.Parse(part[0]) - 1).ToList();
+        }
         foreach (var (name, note, prepare) in shots)
         {
             storage.AddNote(note);
             var win = new StickyNoteWindow(note, storage, settings, _ => { }, _ => { }) { ShowActivated = false };
-            win.Show();
-            win.MoveToScreenPosition(-30000, -30000);
+            ShowOffScreen(win);
             Pump(400);
             BitmapSource? image;
             try
@@ -106,18 +116,17 @@ public static class NoteRenderer
         return 0;
     }
 
-    /// <summary>The Settings > Note Appearance live preview, once per skin.</summary>
+    /// <summary>The Settings > Appearance live preview, once per skin.</summary>
     private static int RenderSettingsPreviews(string outDir, NoteStorageService storage, SettingsService settings)
     {
         var tiles = new List<(string Label, BitmapSource Image)>();
-        var dialog = new SettingsDialog(settings, storage, () => { }) { ShowActivated = false, Left = -30000, Top = -30000, WindowStartupLocation = WindowStartupLocation.Manual };
-        dialog.Show();
-        dialog.PanelGeneral.Visibility = Visibility.Collapsed; // the Note Appearance page, where the preview is
-        dialog.PanelAppearance.Visibility = Visibility.Visible;
+        var dialog = new SettingsDialog(settings, storage, () => { });
+        ShowOffScreen(dialog);
+        dialog.NavAppearance.IsChecked = true; // the page with the preview
         Pump(400);
         foreach (var skin in NoteSkin.All)
         {
-            dialog.CmbDefaultSkin.SelectedValue = skin.Key;
+            dialog.SelectDefaultTheme(skin.Key);
             Pump(300);
             var image = Render(dialog.PreviewNoteHost);
             Save(image, Path.Combine(outDir, "settings-" + skin.Key + ".png"));
@@ -135,11 +144,7 @@ public static class NoteRenderer
         var tiles = new List<(string Label, BitmapSource Image)>();
         void Shot(string name, Window w, int wait = 500)
         {
-            w.ShowActivated = false;
-            w.WindowStartupLocation = WindowStartupLocation.Manual;
-            w.Left = -30000;
-            w.Top = -30000;
-            w.Show();
+            ShowOffScreen(w);
             Pump(wait);
             var image = Render((FrameworkElement)w.Content);
             w.Close();
@@ -150,6 +155,16 @@ public static class NoteRenderer
         Shot("toast-reminder-deepsea", new ToastWindow("Reminder", "Call the bank", "bell", NoteSkin.Get(NoteSkin.DeepSeaKey), ToastTone.Info, () => { }, "Show Note", TimeSpan.FromMinutes(1)));
         Shot("toast-paper", new ToastWindow("SmartNotes", "\"Shopping\" is back from the trash.", "undo-2", NoteSkin.Get(NoteSkin.PaperKey), ToastTone.Info, null, null, TimeSpan.FromMinutes(1)));
         Shot("toast-terminal", new ToastWindow("SmartNotes", "Notes arranged.", "layers", NoteSkin.Get(NoteSkin.TerminalKey), ToastTone.Info, null, null, TimeSpan.FromMinutes(1)));
+
+        Shot("language-prompt", new LanguagePromptDialog(new System.Globalization.CultureInfo("de-DE")));
+        var plain = new ModernMessageBox();
+        plain.TxtTitle.Text = "SmartNotes";
+        plain.TxtHeading.Text = "Delete 3 notes for good?";
+        plain.TxtMessage.Text = "This can't be undone.";
+        plain.BtnPrimary.Content = "Delete";
+        plain.BtnSecondary.Content = "Cancel";
+        plain.BtnSecondary.Visibility = Visibility.Visible;
+        Shot("messagebox-app", plain);
 
         var box = new ModernMessageBox();
         SmartNotes.UI.Controls.SkinMenus.ApplyToPanel(box, NoteSkin.Get(NoteSkin.InkWashiKey));
@@ -180,7 +195,7 @@ public static class NoteRenderer
         return 0;
     }
 
-    /// <summary>The whole Settings window on the Desktop &amp; System and Note Appearance pages.</summary>
+    /// <summary>The whole Settings window, once per page.</summary>
     private static int RenderSettingsPages(string outDir, NoteStorageService storage, SettingsService settings)
     {
         settings.Settings.SyncFolder = @"C:\Users\you\OneDrive";
@@ -188,13 +203,20 @@ public static class NoteRenderer
         settings.Settings.DefaultSkinKey = NoteSkin.InkWashiKey;
         settings.Settings.DefaultColorKey = "Rose";
         var tiles = new List<(string Label, BitmapSource Image)>();
-        var dialog = new SettingsDialog(settings, storage, () => { }) { ShowActivated = false, Left = -30000, Top = -30000, WindowStartupLocation = WindowStartupLocation.Manual };
-        dialog.Show();
+        var dialog = new SettingsDialog(settings, storage, () => { });
+        ShowOffScreen(dialog);
         Pump(400);
-        foreach (var (name, nav) in new[] { ("general", dialog.NavGeneral), ("appearance", dialog.NavAppearance) })
+        foreach (var (name, nav) in new[]
+        {
+            ("general", dialog.NavGeneral), ("appearance", dialog.NavAppearance), ("shortcuts", dialog.NavHotkeys),
+            ("spelling", dialog.NavProofing), ("trash", dialog.NavTrash), ("memory", dialog.NavPerformance),
+        })
         {
             nav.IsChecked = true; // the real navigation: highlight and page together
             Pump(300);
+            var tilesOnPage = dialog.DefaultThemeTiles.Children.OfType<SmartNotes.UI.Controls.ThemeTile>().ToList();
+            for (int wait = 0; name == "appearance" && wait < 20 && tilesOnPage.Any(t => t.Picture == null); wait++) Pump(100);
+            if (tilesOnPage.Any(t => t.Picture == null)) Console.WriteLine("MISSING theme pictures: " + string.Join(", ", tilesOnPage.Where(t => t.Picture == null).Select(t => t.Key)));
             var image = Render((FrameworkElement)dialog.Content);
             Save(image, Path.Combine(outDir, "settings-page-" + name + ".png"));
             tiles.Add(("settings-page-" + name, image));
@@ -267,8 +289,7 @@ public static class NoteRenderer
         {
             storage.AddNote(note);
             var win = new StickyNoteWindow(note, storage, settings, _ => { }, _ => { }) { ShowActivated = false };
-            win.Show();
-            win.MoveToScreenPosition(-30000, -30000);
+            ShowOffScreen(win);
             Pump(400);
             try { shots.Add(Render((FrameworkElement)win.Content)); }
             finally { win.Close(); }
@@ -439,11 +460,11 @@ public static class NoteRenderer
     private static List<(string, NoteItem, Func<StickyNoteWindow, BitmapSource?>?)> MenuShots()
     {
         var list = new List<(string, NoteItem, Func<StickyNoteWindow, BitmapSource?>?)>();
-        foreach (var skin in new[] { "Terminal", "Blueprint", "InkWashi", "DeepSea" })
+        foreach (var skin in new[] { "Classic", "Paper", "Terminal", "Blueprint", "InkWashi", "DeepSea" })
         {
             var note = Sample(skin, "Amber", "Menu", mode: NoteViewMode.Checklist);
             note.Checklist = Tasks(("one", false));
-            list.Add(("menu-" + skin, note, OpenMoreMenu));
+            list.Add(("menu-" + skin, note, w => RenderDetached((ContextMenu)Call(w, "BuildMoreMenu")!)));
         }
         return list;
     }
@@ -491,33 +512,52 @@ public static class NoteRenderer
         };
     }
 
-    private static void Call(StickyNoteWindow w, string method) =>
-        typeof(StickyNoteWindow).GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, null);
+    private static object? Call(StickyNoteWindow w, string method, params object?[] args) =>
+        typeof(StickyNoteWindow).GetMethod(method, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, args);
 
-    /// <summary>Opens the note's ⋯ menu and draws it next to the note.</summary>
-    private static BitmapSource? OpenMoreMenu(StickyNoteWindow win)
+    /// <summary>Shows a window where no screen is, without a taskbar button and without taking the focus.</summary>
+    private static void ShowOffScreen(Window w)
     {
-        typeof(StickyNoteWindow).GetMethod("BtnMore_Click", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .Invoke(win, new object[] { win.BtnMore, new RoutedEventArgs() });
-        Pump(500);
-        var menu = PresentationSource.CurrentSources.OfType<PresentationSource>()
-            .Select(s => s.RootVisual).OfType<FrameworkElement>()
-            .Select(FindMenu).FirstOrDefault(m => m != null);
-        if (menu == null) return null;
-        var note = Render((FrameworkElement)win.Content);
-        var menuImage = Render(menu);
-        menu.IsOpen = false;
-        return SideBySide(note, menuImage);
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.ShowActivated = false;
+        w.ShowInTaskbar = false;
+        w.Left = w.Top = -30000;
+        w.Show();
     }
 
-    private static ContextMenu? FindMenu(DependencyObject root)
+    /// <summary>The theme picker as it looks when opened from this note.</summary>
+    /// <summary>The picker after a click on the rainbow dot, on a note with one of the preset colours.</summary>
+    private static BitmapSource? PickerMixingAColor(StickyNoteWindow win)
     {
-        if (root is ContextMenu { IsOpen: true } cm) return cm;
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        ThemePicker(win);
+        win.ColorDotsGrid.Children.OfType<SmartNotes.UI.Controls.ColorDot>().Last()
+            .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        return RenderDetached(win.ColorPopupRoot);
+    }
+
+    private static BitmapSource? ThemePicker(StickyNoteWindow win)
+    {
+        typeof(StickyNoteWindow).GetMethod("ColorPopup_Opened", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(win, new object?[] { null, EventArgs.Empty });
+        // the theme pictures are painted one after the other in idle time
+        var tiles = win.SkinButtonsGrid.Children.OfType<SmartNotes.UI.Controls.ThemeTile>().ToList();
+        for (int wait = 0; wait < 30 && tiles.Any(t => t.Picture == null); wait++) Pump(100);
+        if (tiles.Any(t => t.Picture == null)) Console.WriteLine("MISSING theme pictures: " + string.Join(", ", tiles.Where(t => t.Picture == null).Select(t => t.Key)));
+        return RenderDetached(win.ColorPopupRoot);
+    }
+
+    /// <summary>Draws a popup's or menu's content that is in no window: laid out twice, as sizes set after the first layout count, too.</summary>
+    private static BitmapSource RenderDetached(FrameworkElement element)
+    {
+        for (int i = 0; i < 2; i++)
         {
-            if (FindMenu(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+            element.InvalidateMeasure();
+            element.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+            element.Arrange(new Rect(element.DesiredSize));
+            element.UpdateLayout();
+            Pump(150);
         }
-        return null;
+        return Render(element);
     }
 
     // ---------------------------------------------------------------- drawing
@@ -537,7 +577,11 @@ public static class NoteRenderer
     private static BitmapSource Render(FrameworkElement element)
     {
         element.UpdateLayout();
-        int w = (int)Math.Ceiling(element.ActualWidth * Scale), h = (int)Math.Ceiling(element.ActualHeight * Scale);
+        // with its margin (room for a dialog's shadow), from where the element sits in its parent
+        var margin = element.Margin;
+        var offset = VisualTreeHelper.GetOffset(element);
+        var area = new Rect(offset.X - margin.Left, offset.Y - margin.Top, element.ActualWidth + margin.Left + margin.Right, element.ActualHeight + margin.Top + margin.Bottom);
+        int w = (int)Math.Ceiling(area.Width * Scale), h = (int)Math.Ceiling(area.Height * Scale);
         var bmp = new RenderTargetBitmap(Math.Max(1, w), Math.Max(1, h), 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
         // through a VisualBrush: rendering the element itself would include its offset inside its parent
         var visual = new DrawingVisual();
@@ -549,9 +593,9 @@ public static class NoteRenderer
                 Stretch = Stretch.None,
                 AlignmentX = AlignmentX.Left,
                 AlignmentY = AlignmentY.Top,
-                Viewbox = new Rect(0, 0, element.ActualWidth, element.ActualHeight),
+                Viewbox = area,
                 ViewboxUnits = BrushMappingMode.Absolute,
-            }, null, new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+            }, null, new Rect(area.Size));
         }
         bmp.Render(visual);
         bmp.Freeze();

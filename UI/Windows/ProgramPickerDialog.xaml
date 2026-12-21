@@ -37,7 +37,7 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <controls:LucideIcon IconKey="app-window" Size="14" StrokeThickness="2.2" Foreground="{DynamicResource MenuAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="TxtTitle" Grid.Column="1" Text="Show Only With" FontFamily="{DynamicResource MenuHeaderFont}" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource MenuHeaderBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtTitle" Grid.Column="1" Text="Show Only With" FontFamily="{DynamicResource MenuHeaderFont}" FontSize="12.5" FontWeight="{DynamicResource MenuHeaderFontWeight}" Foreground="{DynamicResource MenuHeaderBrush}" VerticalAlignment="Center"/>
                         <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="26" Height="26" Padding="0" Click="BtnCancel_Click">
                             <controls:LucideIcon IconKey="x" Size="13" StrokeThickness="2.2" Foreground="{DynamicResource MenuLabelMutedBrush}"/>
                         </Button>
@@ -47,15 +47,15 @@
                 <!-- Buttons -->
                 <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource MenuSeparatorBrush}" BorderThickness="0,1,0,0" Margin="10,0" Padding="6,12,6,14">
                     <DockPanel>
-                        <Button x:Name="BtnBrowse" DockPanel.Dock="Left" Click="BtnBrowse_Click" Height="34" Padding="12,0" FontSize="13.5" FontWeight="SemiBold" Style="{DynamicResource PopupChoiceButtonStyle}">
+                        <Button x:Name="BtnBrowse" DockPanel.Dock="Left" Click="BtnBrowse_Click" Height="34" Padding="12,0" FontSize="13.5" FontWeight="{DynamicResource MenuItemFontWeight}" Style="{DynamicResource PopupChoiceButtonStyle}">
                             <StackPanel Orientation="Horizontal">
                                 <controls:LucideIcon IconKey="folder" Size="14" StrokeThickness="2.2" Foreground="{DynamicResource MenuAccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="TxtBrowse" Text="Browse…" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button x:Name="BtnCancel" Click="BtnCancel_Click" Content="Cancel" MinWidth="84" Height="34" Padding="14,0" Margin="0,0,10,0" FontSize="13.5" FontWeight="SemiBold" Style="{DynamicResource PopupChoiceButtonStyle}"/>
-                            <Button x:Name="BtnChoose" Click="BtnChoose_Click" Content="Link" MinWidth="92" Height="34" Padding="14,0" FontSize="13.5" FontWeight="Bold" Style="{DynamicResource PopupPrimaryButtonStyle}" IsEnabled="False"/>
+                            <Button x:Name="BtnCancel" Click="BtnCancel_Click" Content="Cancel" MinWidth="84" Height="34" Padding="14,0" Margin="0,0,10,0" FontSize="13.5" FontWeight="{DynamicResource MenuItemFontWeight}" Style="{DynamicResource PopupChoiceButtonStyle}"/>
+                            <Button x:Name="BtnChoose" Click="BtnChoose_Click" Content="Link" MinWidth="92" Height="34" Padding="14,0" FontSize="13.5" FontWeight="{DynamicResource MenuStrongFontWeight}" Style="{DynamicResource PopupPrimaryButtonStyle}" IsEnabled="False"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>

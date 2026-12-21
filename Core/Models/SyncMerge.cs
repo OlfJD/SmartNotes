@@ -32,8 +32,8 @@ public class SyncPlan
     public List<NoteItem> Added { get; } = new();
     /// <summary>Newer versions of notes this PC has, already carrying this PC's position and size.</summary>
     public List<NoteItem> Updated { get; } = new();
-    /// <summary>Notes another PC deleted after their last change here.</summary>
-    public List<Guid> Deleted { get; } = new();
+    /// <summary>Notes another PC deleted after their last change here, and when it did.</summary>
+    public Dictionary<Guid, DateTime> Deleted { get; } = new();
 
     public bool IsEmpty => Added.Count == 0 && Updated.Count == 0 && Deleted.Count == 0;
 }
@@ -67,7 +67,8 @@ public static class SyncMerge
             }
         }
 
-        var localById = local.ToDictionary(n => n.Id);
+        // a hand-edited notes.json can hold the same id twice: the newer one counts
+        var localById = local.GroupBy(n => n.Id).ToDictionary(g => g.Key, g => g.MaxBy(n => n.SyncStamp)!);
         foreach (var remote in newestRemote.Values)
         {
             // deleted here after that version, or deleted on some PC after it: it stays gone
@@ -93,7 +94,7 @@ public static class SyncMerge
         {
             if (localById.TryGetValue(id, out var mine) && deletedAt > mine.SyncStamp && !plan.Updated.Any(u => u.Id == id))
             {
-                plan.Deleted.Add(id);
+                plan.Deleted[id] = deletedAt;
             }
         }
         return plan;

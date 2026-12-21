@@ -5,8 +5,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:SmartNotes.UI.Controls"
         mc:Ignorable="d"
-        Title="SmartNotes Language Setup"
-        Width="540" Height="420"
+        Title="SmartNotes"
+        Width="440" SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -17,102 +17,26 @@
         SnapsToDevicePixels="True"
         UseLayoutRounding="True">
 
-
-    <!-- Outer Card Frame -->
+    <!-- Shown once, before a language is chosen, so everything on it is in both languages -->
     <Border Background="{StaticResource SurfaceBrush}"
             BorderBrush="{StaticResource BorderBrush}"
-            BorderThickness="1"
+            BorderThickness="{StaticResource StrokeThin}"
             CornerRadius="{StaticResource RadiusPanel}"
-            SnapsToDevicePixels="True"
-            Margin="10">
+            Margin="16"
+            MouseLeftButtonDown="Header_MouseLeftButtonDown">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="28" ShadowDepth="8" Direction="270" Color="#000000" Opacity="0.75"/>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="6" Direction="270" Color="#000000" Opacity="0.6"/>
         </Border.Effect>
 
-        <Grid>
-            <Grid.RowDefinitions>
-                <!-- Titlebar -->
-                <RowDefinition Height="52"/>
-                <!-- Body Content -->
-                <RowDefinition Height="*"/>
-                <!-- Action Footer -->
-                <RowDefinition Height="64"/>
-            </Grid.RowDefinitions>
-
-            <!-- 1. DRAGGABLE TITLEBAR -->
-            <Border Grid.Row="0" Background="#131824" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" CornerRadius="9,9,0,0" MouseLeftButtonDown="Header_MouseLeftButtonDown">
-                <Grid Margin="18,0,14,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="28" Height="28" Background="#281A3C" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Margin="0,0,10,0">
-                            <controls:LucideIcon IconKey="globe" Size="16" StrokeThickness="2.2" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <TextBlock Text="SmartNotes 2.1 • Language Setup" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                    </StackPanel>
-
-                    <!-- Close Button -->
-                    <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="30" Height="30" Click="CloseBtn_Click" ToolTip="Keep English &amp; Close">
-                        <controls:LucideIcon IconKey="x" Size="16" StrokeThickness="2.4" Foreground="#8898B4"/>
-                    </Button>
-                </Grid>
-            </Border>
-
-            <!-- 2. BODY CONTENT -->
-            <StackPanel Grid.Row="1" Margin="24,18,24,12" VerticalAlignment="Center">
-                <TextBlock x:Name="TxtHeadline" Text="Choose Your Preferred Language" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,6"/>
-                <TextBlock x:Name="TxtMessage" Text="Your Windows system language was detected. SmartNotes defaults to English, but you can choose to switch to your system language right away." FontSize="{StaticResource FontSizeBody}" Foreground="#94A3B8" TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,18"/>
-
-                <!-- Detected Language Option Card -->
-                <Border Background="{StaticResource CardBgBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusPanel}" Padding="14,12" Margin="0,0,0,10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Width="36" Height="36" Background="#06281E" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Margin="0,0,12,0" VerticalAlignment="Center">
-                            <controls:LucideIcon IconKey="languages" Size="18" StrokeThickness="2.2" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock x:Name="TxtDetectedLangTitle" Text="German (Deutsch)" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" Foreground="#FFFFFF"/>
-                            <TextBlock Text="Detected Windows system language with spell checking dictionary" FontSize="{StaticResource FontSizeCaption}" Foreground="#7888A4" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <Border Grid.Column="2" Background="#0C3424" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusControl}" Padding="8,4" VerticalAlignment="Center">
-                            <TextBlock Text="SYSTEM" FontSize="{StaticResource FontSizeCaption}" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
-                        </Border>
-                    </Grid>
-                </Border>
-
-                <!-- Helpful Subtext Note -->
-                <TextBlock Text="💡 You can switch languages or dictionaries at any time in Settings → Desktop &amp; System." FontSize="{StaticResource FontSizeCaption}" Foreground="#64748B" TextWrapping="Wrap"/>
-            </StackPanel>
-
-            <!-- 3. FOOTER ACTIONS -->
-            <Border Grid.Row="2" Background="#101522" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,9,9">
-                <Grid Margin="20,0,20,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <Button x:Name="BtnKeepEnglish" Grid.Column="0" Style="{StaticResource GlowButton}" Padding="16,9" HorizontalAlignment="Left" Click="BtnKeepEnglish_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Keep English (Default)" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="#94A3B8"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button x:Name="BtnSwitchLanguage" Grid.Column="1" Style="{StaticResource PrimaryAmberButton}" Padding="20,9" HorizontalAlignment="Right" Click="BtnSwitchLanguage_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <controls:LucideIcon IconKey="check" Size="15" StrokeThickness="2.6" Foreground="#FFFFFF" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="TxtSwitchButtonLabel" Text="Switch to German" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </Grid>
-            </Border>
-        </Grid>
+        <StackPanel Margin="24,24,24,20">
+            <controls:LucideIcon IconKey="languages" Size="24" StrokeThickness="2" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Left"/>
+            <TextBlock Text="SmartNotes auf Deutsch?" FontSize="{StaticResource FontSizeTitle}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,14,0,0"/>
+            <TextBlock Text="Which language should SmartNotes use?" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0"/>
+            <UniformGrid Columns="2" Margin="-5,20,-5,0">
+                <Button x:Name="BtnKeepEnglish" Style="{StaticResource GlowButton}" Padding="16,10" Margin="5,0" Content="English" Click="BtnKeepEnglish_Click"/>
+                <Button x:Name="BtnSwitchLanguage" Style="{StaticResource PrimaryButton}" FontSize="{StaticResource FontSizeLabel}" Padding="16,10" Margin="5,0" Content="Deutsch" Click="BtnSwitchLanguage_Click"/>
+            </UniformGrid>
+            <TextBlock Text="Änderbar in den Einstellungen · You can change it in Settings" FontSize="{StaticResource FontSizeCaption}" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,14,0,0"/>
+        </StackPanel>
     </Border>
 </Window>

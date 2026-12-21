@@ -136,7 +136,7 @@ public class TextProofingService
 
     // Spell check only uses dictionaries that are installed in Windows. The app used to add the proofing language
     // to the user's Windows language list in the background (PowerShell Set-WinUserLanguageList), which also adds
-    // a keyboard layout without asking. Settings > Text Proofing shows whether a dictionary is installed instead.
+    // a keyboard layout without asking. Settings > Spelling & typing shows whether a dictionary is installed instead.
 
     /// <summary>The proofing language to use: "auto" (or nothing) means the Windows display language.</summary>
     public static string ResolveLanguage(string? langCode) =>
@@ -242,13 +242,11 @@ public class TextProofingService
             }
         }
 
-        // 4. Standalone 'i' to 'I'
-        if (replacement == null && settings.AutoCapitalizeSentences)
+        // 4. Standalone 'i' to 'I': English only ("i" is an everyday word in Polish, Italian or Swedish)
+        if (replacement == null && settings.AutoCapitalizeSentences && token == "i" &&
+            ResolveLanguage(settings.ProofingLanguage).StartsWith("en", StringComparison.OrdinalIgnoreCase))
         {
-            if (token == "i")
-            {
-                replacement = "I";
-            }
+            replacement = "I";
         }
 
         // 5. Auto-Capitalize Sentence Start (if first word after start or sentence terminator)
@@ -303,27 +301,32 @@ public class TextProofingService
         return prevChar == '.' || prevChar == '!' || prevChar == '?';
     }
 
+    /// <summary>
+    /// Backspace right after a correction brings the typed word back. Only right after it: the caret must still be behind
+    /// the corrected word, with at most the space, full stop or line break that caused the correction in between. Once
+    /// more was typed, Backspace is just Backspace.
+    /// </summary>
     public static bool TryUndoAutocorrect(TextBox textBox, AutocorrectUndoItem? lastUndo)
     {
-        if (textBox == null || lastUndo == null) return false;
+        if (textBox == null || lastUndo == null || textBox.IsReadOnly || textBox.SelectionLength > 0) return false;
 
         // Only allow undo if recent (< 8 seconds) and text matches
         if ((DateTime.UtcNow - lastUndo.Timestamp).TotalSeconds > 8.0) return false;
 
-        int start = lastUndo.StartIndex;
-        int repLen = lastUndo.Replacement.Length;
+        string text = textBox.Text;
+        int start = lastUndo.StartIndex, end = start + lastUndo.Replacement.Length;
+        if (start < 0 || end > text.Length || text.Substring(start, end - start) != lastUndo.Replacement) return false;
 
-        if (start >= 0 && start + repLen <= textBox.Text.Length)
-        {
-            string currentSegment = textBox.Text.Substring(start, repLen);
-            if (currentSegment == lastUndo.Replacement && !textBox.IsReadOnly)
-            {
-                ReplaceRange(textBox, start, repLen, lastUndo.OriginalWord);
-                return true;
-            }
-        }
+        int caret = textBox.CaretIndex;
+        if (caret < end) return false;
+        string typedSince = text.Substring(end, caret - end);
+        bool onlyDelimiter = typedSince.Length == 0 || typedSince == "\r\n" || (typedSince.Length == 1 && !char.IsLetterOrDigit(typedSince[0]));
+        if (!onlyDelimiter) return false;
 
-        return false;
+        ReplaceRange(textBox, start, end - start, lastUndo.OriginalWord);
+        // back behind the delimiter: right behind the word, the next space would correct it all over again
+        textBox.CaretIndex = start + lastUndo.OriginalWord.Length + typedSince.Length;
+        return true;
     }
 
     public static string MatchCasing(string original, string replacement)
@@ -418,7 +421,6 @@ public class TextProofingService
             ["happend"] = "happened",
             ["heigt"] = "height",
             ["immediatly"] = "immediately",
-            ["judgement"] = "judgment",
             ["liason"] = "liaison",
             ["maintainance"] = "maintenance",
             ["noticable"] = "noticeable",
@@ -505,9 +507,8 @@ public class TextProofingService
             ["youve"] = "you've",
             ["theyve"] = "they've",
             ["youll"] = "you'll",
-            ["theyll"] = "they'll",
-            ["ill"] = "I'll",
-            ["id"] = "I'd"
+            ["theyll"] = "they'll"
+            // not "ill" and "id": both are words of their own ("feeling ill", "user id")
         };
 
         foreach (var kvp in typos)

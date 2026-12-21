@@ -52,7 +52,7 @@ public static class SyncTests
         var id = Guid.NewGuid();
         // deleted on the other PC after my last edit: deleted here too
         var deletedThere = new SyncSnapshot { DeviceId = "B", Deleted = { new SyncTombstone { Id = id, DeletedAt = T0.AddMinutes(10) } } };
-        Assert.Equal(id, SyncMerge.Plan(new[] { N(id, "x", T0) }, NothingDeleted, new[] { deletedThere }).Deleted.Single(), "deleted here too");
+        Assert.Equal(id, SyncMerge.Plan(new[] { N(id, "x", T0) }, NothingDeleted, new[] { deletedThere }).Deleted.Single().Key, "deleted here too");
         // edited here after the other PC deleted it: it stays
         Assert.True(SyncMerge.Plan(new[] { N(id, "x", T0.AddMinutes(20)) }, NothingDeleted, new[] { deletedThere }).IsEmpty, "a newer edit keeps it");
 
@@ -141,5 +141,50 @@ public static class SyncTests
         Assert.Eventually(() => b.ReadNotes().All(n => n.Id != fromA.Id), "deleted on B too", 20000);
         Assert.True(File.Exists(b.PathIn($"trash\\note_{fromA.Id:N}.json")), "and in B's trash, so it can be restored");
         Assert.True(Directory.GetDirectories(a.PathIn("backups"), "*before-sync*").Length == 1, "the notes were backed up before the first sync");
+    }
+
+    [Test]
+    public static void Sync_ADeletionKeepsTheTimeItHappenedOnTheOtherPc()
+    {
+        // passed on with "now", it could win over an edit a third PC made in between
+        var id = Guid.NewGuid();
+        var deletedThere = new SyncSnapshot { DeviceId = "B", Deleted = { new SyncTombstone { Id = id, DeletedAt = T0.AddMinutes(10) } } };
+        Assert.Equal(T0.AddMinutes(10), SyncMerge.Plan(new[] { N(id, "x", T0) }, NothingDeleted, new[] { deletedThere }).Deleted[id], "in the plan");
+
+        var storage = new NoteStorageService();
+        var note = N(id, "x", T0);
+        storage.AddNote(note);
+        DateTime? told = null;
+        storage.NoteDeleted += (_, at) => told = at;
+        storage.DeleteNote(id, deletedAt: T0.AddMinutes(10));
+        Assert.Equal(T0.AddMinutes(10), told!.Value, "handed on");
+        Assert.Equal(1, storage.GetDeletedNotes().Count(n => n.Id == id), "in the trash, not purged as old");
+    }
+
+    [Test]
+    public static void Sync_TheSameIdTwiceInMyNotes_DoesNotStopSync()
+    {
+        var id = Guid.NewGuid();
+        var plan = SyncMerge.Plan(new[] { N(id, "one", T0), N(id, "two", T0.AddMinutes(1)) }, NothingDeleted, new[] { From("B", N(id, "new", T0.AddMinutes(5))) });
+        Assert.Equal("new", plan.Updated.Single().Content, "still updated");
+    }
+
+    [Test]
+    public static void SyncFolder_IsReadAgainOnlyWhenAFileChanged_AndDamagedNotesAreRepaired()
+    {
+        string dir = Path.Combine(TestData.UnitDataDir, "sync");
+        Directory.CreateDirectory(dir);
+        string other = Path.Combine(dir, "notes-B.json");
+        File.WriteAllText(Path.Combine(dir, "notes-A.json"), JsonSerializer.Serialize(From("A", N(Guid.NewGuid(), "my own", T0))));
+        File.WriteAllText(other, $$"""{"DeviceId":"B","Notes":[{"Id":"{{Guid.NewGuid()}}","Title":null,"Content":"theirs","Checklist":null}]}""");
+
+        var first = SyncService.ReadFolder(dir, "notes-A.json", "A", new Dictionary<string, DateTime>());
+        var note = first.Snapshots!.Single().Notes.Single();
+        Assert.Equal("theirs", note.Content, "the other PC's file only");
+        Assert.True(note.Title != null && note.Checklist != null, "missing parts are filled in (they crashed the note window)");
+
+        Assert.True(SyncService.ReadFolder(dir, "notes-A.json", "A", first.Seen).Snapshots == null, "nothing changed: not read again");
+        File.SetLastWriteTimeUtc(other, DateTime.UtcNow.AddMinutes(1));
+        Assert.NotNull(SyncService.ReadFolder(dir, "notes-A.json", "A", first.Seen).Snapshots, "a changed file");
     }
 }

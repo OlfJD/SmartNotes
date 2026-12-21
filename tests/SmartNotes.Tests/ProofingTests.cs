@@ -146,4 +146,38 @@ public static class ProofingTests
             host.Close();
         }
     }
+
+    [Test]
+    public static void Backspace_OnlyUndoesRightAfterTheCorrection()
+    {
+        var (tb, _, undo) = TypeThenSpace("teh", Settings("en-US"));
+        tb.SelectedText = " ";
+        tb.CaretIndex = tb.Text.Length;
+        Assert.True(TextProofingService.TryUndoAutocorrect(tb, undo), "right after the space that caused it");
+        Assert.Equal("teh ", tb.Text, "original word back");
+        Assert.Equal(4, tb.CaretIndex, "caret behind the space");
+
+        (tb, _, undo) = TypeThenSpace("teh", Settings("en-US"));
+        tb.Text += " cat";
+        tb.CaretIndex = tb.Text.Length;
+        Assert.False(TextProofingService.TryUndoAutocorrect(tb, undo), "more was typed: Backspace deletes a letter again");
+        Assert.Equal("the cat", tb.Text, "text untouched");
+    }
+
+    [Test]
+    public static void English_CorrectWordsStayAsTheyAre()
+    {
+        foreach (string word in new[] { "judgement", "ill", "id" })
+        {
+            var (tb, _, _) = TypeThenSpace("My " + word, Settings("en-US"));
+            Assert.Equal("My " + word, tb.Text, "a real word");
+        }
+    }
+
+    [Test]
+    public static void StandaloneI_IsOnlyCapitalisedInEnglish()
+    {
+        Assert.Equal("and I", TypeThenSpace("and i", Settings("en-US")).Box.Text, "English");
+        Assert.Equal("Variable i", TypeThenSpace("Variable i", Settings("de-DE")).Box.Text, "German");
+    }
 }

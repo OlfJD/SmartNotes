@@ -54,7 +54,8 @@ public static class Assert
 /// <summary>The data folder every SmartNotes service uses in this process (set before any SmartNotes type loads).</summary>
 public static class TestData
 {
-    public static readonly string Root = Path.Combine(Path.GetTempPath(), "SmartNotesTests");
+    /// <summary>SMARTNOTES_TEST_ROOT gives a run its own folder, so several can run at the same time (each empties its own).</summary>
+    public static readonly string Root = Environment.GetEnvironmentVariable("SMARTNOTES_TEST_ROOT") is { Length: > 0 } own ? own : Path.Combine(Path.GetTempPath(), "SmartNotesTests");
     public static readonly string UnitDataDir = Path.Combine(Root, "unit-data");
 
     /// <summary>Empties the unit-test data folder (the folder itself stays: services cache its path).</summary>

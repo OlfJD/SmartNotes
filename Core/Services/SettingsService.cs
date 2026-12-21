@@ -24,8 +24,7 @@ public class SettingsService
         {
             if (File.Exists(SettingsPath))
             {
-                string json = File.ReadAllText(SettingsPath);
-                var loaded = JsonSerializer.Deserialize<AppSettings>(json);
+                var loaded = JsonSerializer.Deserialize<AppSettings>(ReadWhenFree(SettingsPath));
                 if (loaded != null)
                 {
                     Settings = Repair(loaded);
@@ -40,6 +39,20 @@ public class SettingsService
 
         // Self-heal and sync startup setting with current binary location
         SyncAutoStart();
+    }
+
+    /// <summary>Reads the file, waiting up to a second for whoever has it open (antivirus, backup): giving up at once meant
+    /// starting with the default settings, which the next save then kept.</summary>
+    private static string ReadWhenFree(string path)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try { return File.ReadAllText(path); }
+            catch (Exception ex) when (attempt < 8 && ex is IOException or UnauthorizedAccessException)
+            {
+                System.Threading.Thread.Sleep(130);
+            }
+        }
     }
 
     /// <summary>

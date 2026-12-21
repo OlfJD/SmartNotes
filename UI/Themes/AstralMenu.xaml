@@ -59,7 +59,7 @@
 
     <!-- Rows -->
     <SolidColorBrush x:Key="MenuItemTextBrush" Color="#DFE4F2" po:Freeze="True"/>
-    <FontFamily x:Key="MenuItemFont">pack://application:,,,/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
+    <FontFamily x:Key="MenuItemFont">/SmartNotes;component/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
     <FontWeight x:Key="MenuItemFontWeight">Medium</FontWeight>
     <sys:Double x:Key="MenuItemFontSize">14.5</sys:Double>
     <CornerRadius x:Key="MenuItemRadius">0</CornerRadius>
@@ -89,11 +89,13 @@
 
     <!-- Popup text -->
     <SolidColorBrush x:Key="MenuHeaderBrush" Color="#B9C8F0" po:Freeze="True"/>
-    <FontFamily x:Key="MenuHeaderFont">pack://application:,,,/Assets/Fonts/#Cinzel, Palatino Linotype, Georgia</FontFamily>
+    <FontFamily x:Key="MenuHeaderFont">/SmartNotes;component/Assets/Fonts/#Cinzel, Palatino Linotype, Georgia</FontFamily>
     <sys:Double x:Key="MenuHeaderFontSize">11.5</sys:Double>
+    <FontWeight x:Key="MenuHeaderFontWeight">Bold</FontWeight>
+    <FontWeight x:Key="MenuStrongFontWeight">Medium</FontWeight>
     <SolidColorBrush x:Key="MenuLabelBrush" Color="#DFE4F2" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuLabelMutedBrush" Color="#8A93AD" po:Freeze="True"/>
-    <FontFamily x:Key="MenuLabelFont">pack://application:,,,/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
+    <FontFamily x:Key="MenuLabelFont">/SmartNotes;component/Assets/Fonts/#EB Garamond, Palatino Linotype, Georgia</FontFamily>
     <sys:Double x:Key="MenuLabelFontSize">14</sys:Double>
 
     <!-- Popup controls -->
@@ -103,7 +105,7 @@
     <SolidColorBrush x:Key="MenuChoiceSelectedBrush" Color="#CFE0FF" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuChoiceSelectedBgBrush" Color="#1AA9C4FF" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuChoiceSelectedTextBrush" Color="#FFFFFF" po:Freeze="True"/>
-    <FontFamily x:Key="MenuChoiceFont">pack://application:,,,/Assets/Fonts/#Cinzel, Palatino Linotype, Georgia</FontFamily>
+    <FontFamily x:Key="MenuChoiceFont">/SmartNotes;component/Assets/Fonts/#Cinzel, Palatino Linotype, Georgia</FontFamily>
     <CornerRadius x:Key="MenuChoiceRadius">0</CornerRadius>
     <SolidColorBrush x:Key="MenuSliderTrackBrush" Color="#2A3350" po:Freeze="True"/>
     <SolidColorBrush x:Key="MenuSliderFillBrush" Color="#A9C4FF" po:Freeze="True"/>
